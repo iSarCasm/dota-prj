@@ -25,7 +25,13 @@
           <% values = row["values"].is_a?(Array) ? row["values"] : [] %>
           <% row_total = values.sum { |v| v.to_i } %>
           <tr style="border-top: 1px solid rgba(255,255,255,0.1);">
-            <td style="padding: 0.5rem;"><%= inflictor_display_name(row["inflictor"]) %></td>
+            <% source_name = inflictor_display_name(row["inflictor"]) %>
+            <td style="padding: 0.5rem;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <%= inflictor_image_tag(row["inflictor"], alt: source_name, style: "width: 32px; height: 32px; object-fit: cover; border: 1px solid #333; flex-shrink: 0;") %>
+                <span><%= source_name %></span>
+              </div>
+            </td>
             <% values.each do |amount| %>
               <td style="padding: 0.5rem; text-align: right;">
                 <% if amount.to_i > 0 %>
