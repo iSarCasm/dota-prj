@@ -45,6 +45,10 @@ func (h *Handler) onHeroDeath(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry) {
 }
 
 func (h *Handler) isAssister(m *dota.CMsgDOTACombatLogEntry) bool {
+	// Why the engine doubles them: Source 2 keeps a denser ID space where odd
+	// m_iPlayerIDs are reserved (other controllers / non-hero player slots).
+	// Heroes get the even ones. Combat log assist lists still talk about the 10 hero slots
+	// 0–9, so you have to map even entity id → slot with / 2.
 	assistIndex := int32(h.playerID / 2)
 	for _, ap := range m.GetAssistPlayers() {
 		if ap == assistIndex {

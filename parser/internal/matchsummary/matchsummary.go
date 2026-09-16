@@ -12,9 +12,9 @@ import (
 
 // Summary is the match summary output for the analyzed hero.
 type Summary struct {
-	KDA         KDA         `json:"kda"`
-	HeroDamage  HeroDamage  `json:"hero_damage"`
-	TowerDamage TowerDamage `json:"tower_damage"`
+	KDA          KDA           `json:"kda"`
+	HeroDamage   HeroDamage    `json:"hero_damage"`
+	TowerDamage  TowerDamage   `json:"tower_damage"`
 	Healing      Healing       `json:"healing"`
 	HeroesKilled []HeroKillRow `json:"heroes_killed"`
 }
