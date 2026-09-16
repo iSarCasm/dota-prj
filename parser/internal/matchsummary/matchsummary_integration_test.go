@@ -198,6 +198,89 @@ func TestReplay8934466456_PhantomAssassinHeroDamage(t *testing.T) {
 	}
 }
 
+func TestReplay8915936762_WarlockDamageReceived(t *testing.T) {
+	h := parseReplayHeroMatchSummary(t, "8915936762", "Warlock")
+	got := h.summary.DamageReceived.Total
+	want := uint32(13781)
+	if got != want {
+		t.Fatalf("damage_received.total = %d, want %d (by_type=%v)", got, want, h.summary.DamageReceived.ByType)
+	}
+	h.summary.DamageReceived.Matrix = buildInflictorMatrix(h.damageReceivedMatrix)
+	wantHeroes := []string{
+		"npc_dota_hero_huskar",
+		"npc_dota_hero_windrunner",
+		"npc_dota_hero_skeleton_king",
+		"npc_dota_hero_snapfire",
+		"npc_dota_hero_skywrath_mage",
+	}
+	if h.summary.DamageReceived.Matrix == nil {
+		t.Fatal("damage_received.matrix is nil")
+	}
+	if !stringSliceEqual(h.summary.DamageReceived.Matrix.Heroes, wantHeroes) {
+		t.Fatalf("damage_received.matrix.heroes = %+v, want %+v", h.summary.DamageReceived.Matrix.Heroes, wantHeroes)
+	}
+}
+
+func TestReplay8934466456_PhantomAssassinDamageReceived(t *testing.T) {
+	h := parseReplayHeroMatchSummary(t, "8934466456", "Phantom Assassin")
+	got := h.summary.DamageReceived.Total
+	want := uint32(17946)
+	if got != want {
+		t.Fatalf("damage_received.total = %d, want %d (by_type=%v)", got, want, h.summary.DamageReceived.ByType)
+	}
+	h.summary.DamageReceived.Matrix = buildInflictorMatrix(h.damageReceivedMatrix)
+	wantMatrix := &InflictorMatrix{
+		Heroes: []string{
+			"npc_dota_hero_dark_seer",
+			"npc_dota_hero_mars",
+			"npc_dota_hero_nevermore",
+			"npc_dota_hero_lich",
+			"npc_dota_hero_ancient_apparition",
+		},
+		Rows: []InflictorMatrixRow{
+			{Inflictor: "auto_attack", Values: []uint32{2292, 168, 3017, 39, 114}},
+			{Inflictor: "dark_seer_ion_shell", Values: []uint32{4317, 0, 0, 0, 0}},
+			{Inflictor: "mars_gods_rebuke", Values: []uint32{0, 1629, 0, 0, 0}},
+		},
+	}
+	if h.summary.DamageReceived.Matrix == nil || !stringSliceEqual(h.summary.DamageReceived.Matrix.Heroes, wantMatrix.Heroes) {
+		t.Fatalf("damage_received.matrix.heroes = %+v, want %+v", h.summary.DamageReceived.Matrix, wantMatrix.Heroes)
+	}
+	gotRows := h.summary.DamageReceived.Matrix.Rows
+	if len(gotRows) < 3 {
+		t.Fatalf("damage_received.matrix.rows too short: %+v", gotRows)
+	}
+	for i, wantRow := range wantMatrix.Rows {
+		if gotRows[i].Inflictor != wantRow.Inflictor || !uint32SliceEqual(gotRows[i].Values, wantRow.Values) {
+			t.Fatalf("damage_received.matrix.rows[%d] = %+v, want %+v", i, gotRows[i], wantRow)
+		}
+	}
+}
+
+func stringSliceEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func uint32SliceEqual(a, b []uint32) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func TestReplay8941961575_TerrorbladeTowerDamage(t *testing.T) {
 	h := parseReplayHeroMatchSummary(t, "8941961575", "Terrorblade")
 	got := h.summary.TowerDamage.Total

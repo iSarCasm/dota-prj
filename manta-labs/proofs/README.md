@@ -11,6 +11,7 @@ Reproducible scripts that prove parser/replay findings. Each proof has its own R
 | [combat-catalog](combat-catalog/README.md) | Unique hero / item / spell names from combat logs across replays | `combat-catalog` / `run.sh` |
 | [matchsummary-kda](matchsummary-kda/README.md) | KDA from combat log deaths + `assist_players` (`m_iPlayerID / 2`) | `go test ./parser/internal/matchsummary/ -run KDA` |
 | [matchsummary-hero-damage](matchsummary-hero-damage/README.md) | Hero damage from combat log, credited via `damage_source_name` | `go test ./parser/internal/matchsummary/ -run HeroDamage` |
+| [matchsummary-damage-received](matchsummary-damage-received/README.md) | Damage taken matrix (inflictor × enemy hero) from combat log | `go test ./parser/internal/matchsummary/ -run DamageReceived` |
 | [matchsummary-tower-damage](matchsummary-tower-damage/README.md) | Tower damage = towers + barracks + ancient from combat log | `go test ./parser/internal/matchsummary/ -run TowerDamage` |
 | [matchsummary-healing](matchsummary-healing/README.md) | Hero healing to allies from `DOTA_COMBATLOG_HEAL` | `go test ./parser/internal/matchsummary/ -run Healing` |
 | [matchsummary-heroes-killed](matchsummary-heroes-killed/README.md) | Per-hero kill counts from combat log deaths | `go test ./parser/internal/matchsummary/ -run HeroesKilled` |

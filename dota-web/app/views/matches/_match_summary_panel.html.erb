@@ -3,6 +3,9 @@
 <% hero_damage = summary["hero_damage"].is_a?(Hash) ? summary["hero_damage"] : {} %>
 <% hero_damage_by_type = hero_damage["by_type"].is_a?(Hash) ? hero_damage["by_type"] : {} %>
 <% hero_damage_matrix = hero_damage["matrix"].is_a?(Hash) ? hero_damage["matrix"] : {} %>
+<% damage_received = summary["damage_received"].is_a?(Hash) ? summary["damage_received"] : {} %>
+<% damage_received_by_type = damage_received["by_type"].is_a?(Hash) ? damage_received["by_type"] : {} %>
+<% damage_received_matrix = damage_received["matrix"].is_a?(Hash) ? damage_received["matrix"] : {} %>
 <% tower_damage = summary["tower_damage"].is_a?(Hash) ? summary["tower_damage"] : {} %>
 <% healing = summary["healing"].is_a?(Hash) ? summary["healing"] : {} %>
 <% healing_matrix = healing["matrix"].is_a?(Hash) ? healing["matrix"] : {} %>
@@ -14,6 +17,7 @@
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem 1.5rem; margin-bottom: 1.5rem;">
   <div><strong>K/D/A:</strong> <%= kda["kills"] || 0 %>/<%= kda["deaths"] || 0 %>/<%= kda["assists"] || 0 %></div>
   <div><strong>Hero damage:</strong> <%= number_with_delimiter(hero_damage["total"].to_i) %></div>
+  <div><strong>Damage received:</strong> <%= number_with_delimiter(damage_received["total"].to_i) %></div>
   <div><strong>Tower damage:</strong> <%= number_with_delimiter(tower_damage["total"].to_i) %></div>
   <div><strong>Healing:</strong> <%= number_with_delimiter(healing["total"].to_i) %></div>
 </div>
@@ -30,8 +34,23 @@
   </div>
 <% end %>
 
+<% if damage_received_by_type.any? %>
+  <div style="margin-bottom: 1.5rem;">
+    <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; font-weight: bold;">Damage received by type</h4>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem;">
+      <% damage_received_by_type.sort_by { |type, _| type }.each do |type, amount| %>
+        <% next if amount.to_i <= 0 %>
+        <span><strong><%= type.to_s.capitalize %>:</strong> <%= number_with_delimiter(amount.to_i) %></span>
+      <% end %>
+    </div>
+  </div>
+<% end %>
+
 <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; font-weight: bold;">Hero damage by source</h4>
 <%= render "matches/inflictor_hero_matrix", matrix: hero_damage_matrix %>
+
+<h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; font-weight: bold;">Damage received by source</h4>
+<%= render "matches/inflictor_hero_matrix", matrix: damage_received_matrix %>
 
 <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; font-weight: bold;">Healing by source</h4>
 <%= render "matches/inflictor_hero_matrix", matrix: healing_matrix %>

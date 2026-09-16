@@ -12,11 +12,12 @@ import (
 
 // Summary is the match summary output for the analyzed hero.
 type Summary struct {
-	KDA          KDA           `json:"kda"`
-	HeroDamage   HeroDamage    `json:"hero_damage"`
-	TowerDamage  TowerDamage   `json:"tower_damage"`
-	Healing      Healing       `json:"healing"`
-	HeroesKilled []HeroKillRow `json:"heroes_killed"`
+	KDA            KDA             `json:"kda"`
+	HeroDamage     HeroDamage      `json:"hero_damage"`
+	DamageReceived DamageReceived  `json:"damage_received"`
+	TowerDamage    TowerDamage     `json:"tower_damage"`
+	Healing        Healing         `json:"healing"`
+	HeroesKilled   []HeroKillRow   `json:"heroes_killed"`
 }
 
 // Handler implements common.ReplayHandler for end-game match summary stats.
@@ -27,6 +28,7 @@ type Handler struct {
 	hasPlayerID          bool
 	heroesKilled         map[string]int
 	heroDamageMatrix     inflictorHeroAccumulator
+	damageReceivedMatrix inflictorHeroAccumulator
 	healingMatrix        inflictorHeroAccumulator
 	summary              Summary
 }
@@ -36,7 +38,8 @@ func NewHandler(timeAndPausesHandler *timeandpauses.Handler) *Handler {
 	return &Handler{
 		timeAndPausesHandler: timeAndPausesHandler,
 		summary: Summary{
-			HeroDamage: newHeroDamage(),
+			HeroDamage:     newHeroDamage(),
+			DamageReceived: newDamageReceived(),
 		},
 	}
 }
@@ -72,6 +75,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 			h.onHeal(p, m)
 		case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE:
 			h.onHeroDamage(p, m)
+			h.onDamageReceived(p, m)
 			h.onTowerDamage(p, m)
 		case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DEATH:
 			if !m.GetIsTargetHero() {
@@ -86,6 +90,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
 	h.summary.HeroesKilled = h.heroesKilledTable()
 	h.summary.HeroDamage.Matrix = buildInflictorMatrix(h.heroDamageMatrix)
+	h.summary.DamageReceived.Matrix = buildInflictorMatrix(h.damageReceivedMatrix)
 	h.summary.Healing.Matrix = buildInflictorMatrix(h.healingMatrix)
 	return map[string]interface{}{
 		"match_summary": h.summary,
