@@ -28,14 +28,12 @@ type Handler struct {
 	timeAndPausesHandler *timeandpauses.Handler
 	heroClass            string
 	usages               []Usage
-	abilityNameToMana    map[string]int32 // combat-log style name -> m_iManaCost (from entity), so combat log lookup matches
 }
 
 // NewHandler creates an abilities handler.
 func NewHandler(timeAndPausesHandler *timeandpauses.Handler) *Handler {
 	return &Handler{
 		usages:               make([]Usage, 0, 512),
-		abilityNameToMana:    make(map[string]int32),
 		timeAndPausesHandler: timeAndPausesHandler,
 	}
 }
@@ -54,6 +52,16 @@ func (h *Handler) Init(ctx *common.ParseContext) error {
 // RegisterCallbacks registers ability/item usage callbacks.
 // Entity callback must run so abilityClassToMana is updated before combat log entries; replay order ensures we see entity state at or before each use.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
+	RegisterPlayers(p, []*Handler{h})
+}
+
+// RegisterPlayers reads mana costs once and sends each cast to its caster.
+func RegisterPlayers(p *manta.Parser, players []*Handler) {
+	byClass := map[string]*Handler{}
+	costs := make(map[string]int32)
+	for _, player := range players {
+		byClass[player.heroClass] = player
+	}
 	// Entity: keep m_iManaCost by combat-log-style name (derived from entity class) so combat log lookup matches
 	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
 		if e == nil {
@@ -72,7 +80,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		}
 		key := common.EntityClassToCombatLogName(cn)
 		if key != "" {
-			h.abilityNameToMana[key] = manaCost
+			costs[key] = manaCost
 		}
 		return nil
 	})
@@ -93,7 +101,8 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 			return nil
 		}
 		heroClassName := common.GetHeroClassName(realAttackerName)
-		if heroClassName != h.heroClass {
+		h := byClass[heroClassName]
+		if h == nil {
 			return nil
 		}
 
@@ -108,7 +117,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 			usageType = UsageTypeItem
 		}
 
-		manaCost := h.abilityNameToMana[abilityName]
+		manaCost := costs[abilityName]
 
 		h.usages = append(h.usages, Usage{
 			Timestamp:   m.GetTimestamp() - h.timeAndPausesHandler.GameStartTime(),

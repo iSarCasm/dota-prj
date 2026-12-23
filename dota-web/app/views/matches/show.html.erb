@@ -70,39 +70,44 @@
       <div style="display: flex; align-items: center; gap: 1rem;">
         <%= dota_named_image_tag(@match_summary[:hero_name], folders: ["hero_icons"], alt: @match_summary[:hero_name], style: "width: 112px; height: 64px; object-fit: cover; border: 1px solid #333;") %>
         <div>
-          <div style="margin-bottom: 0.25rem;"><strong>Your Hero:</strong> <%= @match_summary[:hero_name] || "Unknown" %></div>
-          <% if @me.present? %>
-            <div><strong>Your Slot:</strong> <%= @me["player_slot"] %> (<%= @me["isRadiant"] ? "Radiant" : "Dire" %>)</div>
+          <%= form_with url: match_path(@match_summary[:id]), method: :get do |form| %>
+            <%= hidden_field_tag :playerid, params[:playerid] if params[:playerid].present? %>
+            <%= form.label :slot, "Hero" %>
+            <%= form.select :slot, options_for_select(@hero_options, @selected_player&.dig("player_slot")), {},
+                onchange: "this.form.requestSubmit()", style: "background: #222; color: white; padding: 0.35rem;" %>
+          <% end %>
+          <% if @selected_player.present? %>
+            <div><strong>Slot:</strong> <%= @selected_player["player_slot"] %> (<%= @radiant_players.include?(@selected_player) ? "Radiant" : "Dire" %>)</div>
           <% end %>
         </div>
       </div>
     </div>
 
     <div style="border: 1px solid #ffffff; padding: 2rem; margin-bottom: 2rem;">
-      <h2 style="font-size: 1.25rem; margin-bottom: 1rem; font-weight: bold;">Your Performance</h2>
+      <h2 style="font-size: 1.25rem; margin-bottom: 1rem; font-weight: bold;">Performance</h2>
 
-      <% if @me.blank? %>
-        <div>Could not find your player record in this match.</div>
+      <% if @selected_player.blank? %>
+        <div>Could not find the player record in this match.</div>
       <% else %>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 2rem;">
-          <div><strong>K/D/A:</strong> <%= @me_summary[:kda] || "-" %></div>
-          <div><strong>GPM:</strong> <%= @me_summary[:gpm] || "-" %></div>
-          <div><strong>XPM:</strong> <%= @me_summary[:xpm] || "-" %></div>
-          <div><strong>Last Hits / Denies:</strong> <%= @me_summary[:last_hits] || "-" %> / <%= @me_summary[:denies] || "-" %></div>
-          <div><strong>Hero Damage:</strong> <%= @me_summary[:hero_damage] || "-" %></div>
-          <div><strong>Tower Damage:</strong> <%= @me_summary[:tower_damage] || "-" %></div>
-          <div><strong>Hero Healing:</strong> <%= @me["hero_healing"] || "-" %></div>
-          <div><strong>Net Worth:</strong> <%= @me["net_worth"] || "-" %></div>
-          <div><strong>Level:</strong> <%= @me["level"] || "-" %></div>
-          <div><strong>Gold / Gold Spent:</strong> <%= @me["gold"] || "-" %> / <%= @me["gold_spent"] || "-" %></div>
-          <div><strong>Kill Streak:</strong> <%= @me["kill_streak"] || "-" %></div>
-          <div><strong>Stuns:</strong> <%= @me["stuns"] || "-" %></div>
+          <div><strong>K/D/A:</strong> <%= @player_summary[:kda] || "-" %></div>
+          <div><strong>GPM:</strong> <%= @player_summary[:gpm] || "-" %></div>
+          <div><strong>XPM:</strong> <%= @player_summary[:xpm] || "-" %></div>
+          <div><strong>Last Hits / Denies:</strong> <%= @player_summary[:last_hits] || "-" %> / <%= @player_summary[:denies] || "-" %></div>
+          <div><strong>Hero Damage:</strong> <%= @player_summary[:hero_damage] || "-" %></div>
+          <div><strong>Tower Damage:</strong> <%= @player_summary[:tower_damage] || "-" %></div>
+          <div><strong>Hero Healing:</strong> <%= @selected_player["hero_healing"] || "-" %></div>
+          <div><strong>Net Worth:</strong> <%= @selected_player["net_worth"] || "-" %></div>
+          <div><strong>Level:</strong> <%= @selected_player["level"] || "-" %></div>
+          <div><strong>Gold / Gold Spent:</strong> <%= @selected_player["gold"] || "-" %> / <%= @selected_player["gold_spent"] || "-" %></div>
+          <div><strong>Kill Streak:</strong> <%= @selected_player["kill_streak"] || "-" %></div>
+          <div><strong>Stuns:</strong> <%= @selected_player["stuns"] || "-" %></div>
         </div>
 
         <div style="margin-top: 1.5rem;">
           <strong>Items:</strong>
           <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
-            <% Array(@me_summary[:items]).each do |item| %>
+            <% Array(@player_summary[:items]).each do |item| %>
               <div title="<%= item[:name] %>" style="display: flex; align-items: center; gap: 0.5rem; border: 1px solid #333; padding: 0.25rem 0.5rem;">
                 <%= dota_named_image_tag(item[:name], folders: ["item_icons", "neutral_item_icons", "recipe_item_icons"], alt: item[:name], style: "width: 32px; height: 24px; object-fit: cover;") %>
                 <div><%= item[:name] %></div>
@@ -113,11 +118,11 @@
 
         <div style="margin-top: 1.5rem;">
           <details>
-            <summary style="cursor: pointer; text-decoration: underline;">All fields for your player record (OpenDota)</summary>
+            <summary style="cursor: pointer; text-decoration: underline;">All fields for the player record (OpenDota)</summary>
             <div style="margin-top: 0.75rem;">
               <table style="width: 100%; border-collapse: collapse;">
                 <tbody>
-                  <% @me.sort_by { |k, _| k.to_s }.each do |key, value| %>
+                  <% @selected_player.sort_by { |k, _| k.to_s }.each do |key, value| %>
                     <tr style="border-top: 1px solid rgba(255,255,255,0.1);">
                       <td style="padding: 0.5rem; vertical-align: top; width: 240px; border-right: 1px solid rgba(255,255,255,0.1);"><strong><%= key %></strong></td>
                       <td style="padding: 0.5rem;">
@@ -175,6 +180,8 @@
       <%= render "analysis_output",
                  dota_match: @dota_match,
                  match_id: @match_summary[:id],
+                 slot: @selected_player&.dig("player_slot"),
+                 hero_name: @match_summary[:hero_name],
                  playerid: params[:playerid] %>
     </div>
 

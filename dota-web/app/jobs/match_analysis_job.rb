@@ -15,12 +15,6 @@ class MatchAnalysisJob < ApplicationJob
       return
     end
 
-    account_id = dota_match.players&.first
-    if account_id.blank?
-      mark_error!(dota_match, "No account_id in players array")
-      return
-    end
-
     api = OpenDotaApi.new
     cached = CachedReplay.find_by(match_id: dota_match.match_id.to_s)
     unless cached.present?
@@ -33,17 +27,7 @@ class MatchAnalysisJob < ApplicationJob
     match_details = api.get_match_details(match_id: dota_match.match_id)
     replay_url = match_details["replay_url"]
 
-    hero_name = hero_name_for_account(match_details, account_id)
-    hero_name = hero_name.delete(" ")
-    if hero_name.blank?
-      mark_error!(dota_match, "Could not resolve hero for account_id #{account_id}")
-      return
-    end
-
-    if replay_url.blank?
-      mark_error!(dota_match, "Replay URL is blank for match #{dota_match.match_id}")
-      return
-    end
+    roster = hero_roster(match_details)
 
     replay_path = Rails.root.join("storage", "replays", "#{dota_match.match_id}.dem")
     bz2_path = "#{replay_path}.bz2"
@@ -53,6 +37,11 @@ class MatchAnalysisJob < ApplicationJob
       replay_path = Pathname(cached.demo_path)
       Rails.logger.info "[MatchAnalysisJob] using cached replay at #{replay_path}"
     else
+      if replay_url.blank?
+        mark_error!(dota_match, "Replay URL is blank for match #{dota_match.match_id}")
+        return
+      end
+
       if File.exist?(replay_path) && !valid_dem?(replay_path)
         Rails.logger.warn "[MatchAnalysisJob] replacing invalid replay at #{replay_path}"
         FileUtils.rm_f(replay_path)
@@ -76,7 +65,7 @@ class MatchAnalysisJob < ApplicationJob
 
     dota_match.update(replay_file: replay_path.to_s, status: "downloaded")
 
-    run_parser(replay_path.to_s, dota_match, hero_name)
+    run_parser(replay_path.to_s, dota_match, roster)
   rescue StandardError => e
     if dota_match.present?
       mark_error!(dota_match, "Unexpected error: #{e.class}: #{e.message}", details: e.backtrace&.first(20)&.join("\n"))
@@ -88,15 +77,12 @@ class MatchAnalysisJob < ApplicationJob
 
   private
 
-  def hero_name_for_account(match_details, account_id)
-    players = Array(match_details["players"])
-    player = players.find { |p| p["account_id"].to_i == account_id.to_i }
-    raise "Player not found for account_id #{account_id}" if player.blank?
-
-    hero_id = player["hero_id"]&.to_s
-    raise "Hero ID is blank for player #{player}" if hero_id.blank?
-
-    Rails.configuration.x.constants.heroes.dig(hero_id, "localized_name")
+  def hero_roster(match_details)
+    heroes = Rails.configuration.x.constants.heroes
+    match_details.fetch("players").to_h do |player|
+      hero = heroes.fetch(player.fetch("hero_id").to_s)
+      [player.fetch("player_slot").to_s, hero.fetch("name").delete_prefix("npc_dota_hero_")]
+    end
   end
 
   def valid_dem?(dem_path)
@@ -125,8 +111,8 @@ class MatchAnalysisJob < ApplicationJob
     true
   end
 
-  def run_parser(replay_path, dota_match, hero_name)
-    bin = File.expand_path(ENV.fetch("REPLAY_PARSER_BIN"))
+  def run_parser(replay_path, dota_match, roster)
+    bin = File.expand_path(ENV.fetch("REPLAY_PARSER_BIN", PARSER_DIR.join("dota2")))
     unless File.executable?(bin)
       mark_error!(dota_match, "Parser binary not found or not executable: #{bin}")
       return
@@ -136,11 +122,11 @@ class MatchAnalysisJob < ApplicationJob
     FileUtils.mkdir_p(output_dir)
 
     dota_match.update(status: "parsing")
-    Rails.logger.info "[MatchAnalysisJob] running parser: #{bin} #{dota_match.match_id} #{hero_name} #{replay_path} #{output_dir}"
+    Rails.logger.info "[MatchAnalysisJob] running parser: #{bin} #{dota_match.match_id} #{roster.size} heroes #{replay_path} #{output_dir}"
     stdout, stderr, status = Open3.capture3(
       bin,
       dota_match.match_id.to_s,
-      hero_name,
+      "--roster=#{roster.to_json}",
       replay_path,
       output_dir,
       chdir: File.dirname(bin)
@@ -154,7 +140,10 @@ class MatchAnalysisJob < ApplicationJob
     # Save output to dota_match.output
     output_path = Rails.root.join("storage", "replays", dota_match.match_id, "#{dota_match.match_id}_output.json")
     output = JSON.parse(File.read(output_path))
-    dota_match.update(output: output, status: "parsed", analysis_error_message: nil, analysis_error_details: nil)
+    unless output.fetch("perspectives").keys.sort == roster.keys.sort
+      raise "Parser returned an incomplete roster"
+    end
+    dota_match.update!(output: output, status: "parsed", analysis_error_message: nil, analysis_error_details: nil)
     Rails.logger.info "[MatchAnalysisJob] parse complete and saved output for match #{dota_match.match_id}"
   end
 

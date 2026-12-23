@@ -64,6 +64,14 @@ class DotaMatch < ApplicationRecord
     "Processing match #{match_id}..."
   end
 
+  def report_for(slot, hero_name)
+    return if analysis_in_progress? || analysis_error? || output.blank?
+    return output["perspectives"][slot.to_s] if output.key?("perspectives")
+
+    # Older jobs stored a single report with spaces removed from the display name.
+    output if hero_name.present? && output["heroName"].to_s.delete(" ").casecmp?(hero_name.delete(" "))
+  end
+
   private
 
   def saved_change_to_status_or_output?
@@ -71,6 +79,10 @@ class DotaMatch < ApplicationRecord
   end
 
   def broadcast_analysis_output
+    # Each viewer has a different slot in their URL. Reload their selection
+    # when the job finishes instead of broadcasting one player's report.
+    return broadcast_refresh_to(analysis_stream_name) unless analysis_in_progress?
+
     broadcast_update_to(
       analysis_stream_name,
       target: analysis_output_dom_id,

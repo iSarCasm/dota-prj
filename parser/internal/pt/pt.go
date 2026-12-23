@@ -112,7 +112,9 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		attackerName := m.GetAttackerName()
 		realAttackerName, _ := p.LookupStringByIndex("CombatLogNames", int32(attackerName))
 
-		// Take a not that a PT was used
+		if common.GetHeroClassName(realAttackerName) != h.heroClass {
+			return nil
+		}
 		h.usages = append(h.usages, PTUsage{
 			Timestamp: timestamp - 10, // ~10 sec start screen offset
 			Hero:      realAttackerName,
@@ -148,8 +150,10 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 				spew.Fdump(h.dumpOutput, e.Map())
 			}
 
+			if ownerHero != h.heroClass {
+				return nil
+			}
 			for _, ptUsage := range h.usages {
-				heroClassName := common.GetHeroClassName(ptUsage.Hero)
 				toAttr, okToAttr := e.GetInt32("m_iStat")
 				assembledAt, okAssembledAt := e.GetFloat32("m_flAssembledTime")
 
@@ -158,10 +162,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 					attrString = statStrings[int(toAttr)]
 				}
 
-				// check that this PT belongs to a hero who used a PT
-				// check that this hero is the hero we are analyzing
-				// check that timestamps align
-				if heroClassName == ownerHero && ownerHero == h.heroClass && okAssembledAt && ptUsage.Timestamp >= assembledAt-0.01 {
+				if okAssembledAt && ptUsage.Timestamp >= assembledAt-0.01 {
 					emitKey := fmt.Sprintf("%.3f_%s", ptUsage.Timestamp, ownerHero)
 					if !h.emitted[emitKey] {
 						h.emitted[emitKey] = true
