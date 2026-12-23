@@ -3,7 +3,7 @@
 
   <%
     analysis_match_id = local_assigns[:match_id] || dota_match&.match_id
-    analysis_playerid = local_assigns[:playerid].presence || dota_match&.players&.first
+    analysis_playerid = local_assigns[:playerid].presence
     analyze_button_text =
       if dota_match&.analysis_completed?
         "Re-Analyze"
@@ -14,7 +14,7 @@
       end
     analyze_path =
       if analysis_match_id.present?
-        analysis_playerid.present? ? analyze_match_path(analysis_match_id, playerid: analysis_playerid) : analyze_match_path(analysis_match_id)
+        analyze_match_path(analysis_match_id, playerid: analysis_playerid, slot: local_assigns[:slot])
       end
   %>
 
@@ -30,8 +30,8 @@
 
   <%= render "matches/analysis_progress", dota_match: dota_match %>
 
-  <% if dota_match.present? && dota_match.output.present? %>
-    <% out = dota_match.output %>
+  <% out = dota_match&.report_for(local_assigns[:slot], local_assigns[:hero_name]) %>
+  <% if out.present? %>
     <% mana_data = out["mana"] %>
     <% ability_usages = out["ability_usages"].is_a?(Array) ? out["ability_usages"] : [] %>
     <% insights_data = out["insights"].is_a?(Array) ? out["insights"] : [] %>
@@ -224,7 +224,7 @@
 
     <details style="margin-top: 1.5rem;">
       <summary style="cursor: pointer; text-decoration: underline;">Show analysis output (raw JSON)</summary>
-      <pre style="margin-top: 1rem; white-space: pre-wrap; overflow: auto; max-height: 70vh; border: 1px solid rgba(255,255,255,0.2); padding: 1rem;"><%= JSON.pretty_generate(dota_match.output) rescue dota_match.output.inspect %></pre>
+      <pre style="margin-top: 1rem; white-space: pre-wrap; overflow: auto; max-height: 70vh; border: 1px solid rgba(255,255,255,0.2); padding: 1rem;"><%= JSON.pretty_generate(out) %></pre>
     </details>
   <% elsif dota_match&.analysis_error? %>
     <div style="padding: 0.75rem 1rem; border: 1px solid #ff6b6b; color: #ff6b6b;">
@@ -236,6 +236,8 @@
         </details>
       <% end %>
     </div>
+  <% elsif dota_match&.analysis_completed? %>
+    <p>Re-analyze this match to see this hero’s report.</p>
   <% elsif !dota_match&.analysis_in_progress? %>
     <p style="opacity: 0.85;">No analysis output yet. Click "Analyze" to run match analysis.</p>
   <% end %>

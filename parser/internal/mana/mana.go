@@ -68,7 +68,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		}
 
 		maxMana, ok := e.GetFloat32("m_flMaxMana")
-		if !ok {
+		if !ok || maxMana <= 0 {
 			return nil
 		}
 		if h.manaTickInterval != 0 && entityTick%uint32(h.manaTickInterval) != 0 {

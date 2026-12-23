@@ -24,10 +24,13 @@ import (
 
 func main() {
 	if len(os.Args) != 5 {
-		log.Fatalf("usage: %s <match_id> <hero_name> <replay_path> <output_dir>", os.Args[0])
+		log.Fatalf("usage: %s <match_id> <hero_name|--roster=JSON> <replay_path> <output_dir>", os.Args[0])
 	}
 	matchID := os.Args[1]
-	heroName := os.Args[2]
+	roster, multi, err := parseRoster(os.Args[2])
+	if err != nil {
+		log.Fatal(err)
+	}
 	replayPath := os.Args[3]
 	outputDir := os.Args[4]
 
@@ -49,18 +52,20 @@ func main() {
 	ctx := &common.ParseContext{
 		MatchID:        matchID,
 		OutputDir:      outputDir,
-		HeroName:       heroName,
+		TickInterval:   0.033333335,
 		ReplayPath:     replayPath,
 		PlayerIDToHero: make(map[uint32]common.HeroRef, 16),
 	}
 
 	// Common callbacks (must run first)
-	tickInterval := float32(0.033333335)
+	views := make(map[string]*perspective)
 	p.Callbacks.OnCSVCMsg_ServerInfo(func(m *dota.CSVCMsg_ServerInfo) error {
 		if ti := m.GetTickInterval(); ti > 0 {
-			tickInterval = ti
+			for _, view := range views {
+				view.ctx.TickInterval = ti
+			}
 			ctx.TickInterval = ti
-			log.Printf("Tick interval: %f", tickInterval)
+			log.Printf("Tick interval: %f", ti)
 		}
 		return nil
 	})
@@ -72,52 +77,109 @@ func main() {
 		cn := e.GetClassName()
 
 		if strings.HasPrefix(cn, "CDOTA_Unit_Hero_") {
-			if pidAny, ok := e.Map()["m_iPlayerID"]; ok {
-				if pid, ok := pidAny.(uint32); ok {
-					ctx.PlayerIDToHero[pid] = common.HeroRef{
-						ClassName: cn,
-						EntityIdx: uint32(e.GetIndex()),
-					}
-				}
+			if pid, ok := e.GetUint32("m_iPlayerID"); ok {
+				ctx.PlayerIDToHero[pid] = common.HeroRef{ClassName: cn, EntityIdx: uint32(e.GetIndex())}
 			}
 		}
 		return nil
 	})
 
-	// Handlers (mana and abilities before PT so PT can take references)
-	timeAndPausesHandler := timeandpauses.NewHandler()
-	manaHandler := mana.NewHandler(0, 15, timeAndPausesHandler)
-	abilitiesHandler := abilities.NewHandler(timeAndPausesHandler)
-	strategicStatesHandler := strategic_states.NewHandler(timeAndPausesHandler)
-	lasthitsHandler := lasthits.NewHandler(timeAndPausesHandler)
-	matchSummaryHandler := matchsummary.NewHandler(timeAndPausesHandler)
-	// PT needs to know about abilities and mana to be able to make insights
-	ptHandler := pt.NewHandler(abilitiesHandler, manaHandler)
-
-	replayHandlers := []common.ReplayHandler{timeAndPausesHandler, manaHandler, abilitiesHandler, strategicStatesHandler, lasthitsHandler, matchSummaryHandler, ptHandler}
-
-	for _, h := range replayHandlers {
-		if err := h.Init(ctx); err != nil {
-			log.Fatalf("handler init: %v", err)
+	clock := timeandpauses.NewHandler()
+	if err := clock.Init(ctx); err != nil {
+		log.Fatal(err)
+	}
+	clock.RegisterCallbacks(p, ctx)
+	var casts []*abilities.Handler
+	var hits []*lasthits.Handler
+	for slot, name := range roster {
+		player := *ctx // The player registry and clock are shared across perspectives.
+		player.HeroName = name
+		if multi {
+			player.OutputDir = "" // Disable the single-player PT debug dump.
 		}
-		log.Printf("registering callbacks for handler %T", h)
-		h.RegisterCallbacks(p, ctx)
+		manaLog := mana.NewHandler(0, 15, clock)
+		castLog := abilities.NewHandler(clock)
+		hitLog := lasthits.NewHandler(clock)
+		casts = append(casts, castLog)
+		hits = append(hits, hitLog)
+		view := &perspective{
+			ctx: &player,
+			handlers: []common.ReplayHandler{
+				manaLog, castLog, strategic_states.NewHandler(clock), hitLog,
+				matchsummary.NewHandler(clock), pt.NewHandler(castLog, manaLog),
+			},
+		}
+		views[slot] = view
+		for _, h := range view.handlers {
+			if err := h.Init(&player); err != nil {
+				log.Fatal(err)
+			}
+			if h != castLog && h != hitLog {
+				h.RegisterCallbacks(p, &player)
+			}
+		}
 	}
-
-	// Populate ctx.TickInterval for handlers that run before ServerInfo (fallback)
-	if ctx.TickInterval == 0 {
-		ctx.TickInterval = tickInterval
-	}
+	abilities.RegisterPlayers(p, casts)
+	lasthits.RegisterPlayers(p, hits)
 
 	if err := p.Start(); err != nil && err != io.EOF {
 		log.Fatalf("parse error: %v", err)
 	}
 
+	shared := clock.Output(ctx)
+	reports := make(map[string]map[string]any)
+	for slot, view := range views {
+		reports[slot] = view.output(shared)
+	}
+	out := map[string]any{"perspectives": reports}
+	if !multi {
+		out = reports["0"]
+	}
+	path, err := saveJsonOutput(out, matchID, outputDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("Parse complete: match_id=%s -> %s", matchID, path)
+}
+
+func parseRoster(arg string) (map[string]string, bool, error) {
+	raw, multi := strings.CutPrefix(arg, "--roster=")
+	if !multi {
+		return map[string]string{"0": arg}, false, nil
+	}
+	var roster map[string]string
+	if err := json.Unmarshal([]byte(raw), &roster); err != nil {
+		return nil, true, err
+	}
+	if len(roster) == 0 || len(roster) > 10 {
+		return nil, true, fmt.Errorf("expected 1-10 players")
+	}
+	seen := map[string]bool{}
+	for _, name := range roster {
+		class := common.HeroNameToClass(name)
+		if class == "" || seen[class] {
+			return nil, true, fmt.Errorf("invalid or duplicate hero %q", name)
+		}
+		seen[class] = true
+	}
+	return roster, true, nil
+}
+
+type perspective struct {
+	ctx      *common.ParseContext
+	handlers []common.ReplayHandler
+}
+
+func (v *perspective) output(shared map[string]any) map[string]any {
+	ctx := v.ctx
 	out := map[string]interface{}{
 		"heroName": ctx.HeroName,
 	}
+	for k, v := range shared {
+		out[k] = v
+	}
 	var insights []common.Insight
-	for _, h := range replayHandlers {
+	for _, h := range v.handlers {
 		for k, v := range h.Output(ctx) {
 			if k == "insights" {
 				if arr, ok := v.([]common.Insight); ok {
@@ -130,11 +192,7 @@ func main() {
 	}
 	out["insights"] = insights
 
-	if jsonPath, err := saveJsonOutput(out, matchID, outputDir); err == nil {
-		log.Printf("Parse complete: match_id=%s hero=%s -> %s", matchID, heroName, jsonPath)
-	} else {
-		log.Fatalf("save json output: %v", err)
-	}
+	return out
 }
 
 func saveJsonOutput(out map[string]interface{}, matchID string, outputDir string) (string, error) {
