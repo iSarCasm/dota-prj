@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timeline</title>
+<link rel="stylesheet" href="lanes/events.css">
+<link rel="stylesheet" href="lanes/sheets.css">
+<main>
+<header><strong>LANE REVIEW　 /　 00:00 – 12:00</strong><small>Mock match　 ·　 30s intervals</small></header>
+<nav aria-label="Team balance display"></nav>
+<div id="palettes" role="group" aria-label="Timeline colors" hidden></div>
+<section class="bar"><div><h1></h1><div id="subtitle"></div></div><div id="tabs"></div></section>
+<div id="teams"></div>
+<div class="tools"><div id="legend"></div><button id="fold" hidden></button></div>
+<section id="running" hidden aria-label="Running lane lead"></section>
+<div class="layout"><div class="scroll"><table><thead></thead><tbody></tbody></table></div><aside></aside></div>
+<footer>Hover or focus icons for event details. Select a time to inspect both teams.　◆ Coaching available.　Gold includes creeps, kills, couriers and bounty pickups. XP includes lane creeps and Wisdom pickups. Mock inventories include 50 passive gold per interval. G beside items is unspent gold.</footer>
+</main>
+<script src="lanes/intervals.js"></script><script src="lanes/events.js"></script><script src="lanes/inventory.js"></script><script src="lanes/sheets.js"></script>
+</html>

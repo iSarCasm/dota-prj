@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lane swings</title>
+<style>
+*{box-sizing:border-box}body{background:#10171e;color:#eef3fa;font:14px system-ui;margin:0}
+main{max-width:1420px;padding:26px 4%;margin:auto}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{margin:3px 0 18px;font-size:34px;letter-spacing:-1.5px}
+small,time,label{font:12px monospace;color:#a9bacb}button,select{background:#202d39;color:inherit;font:inherit;border:1px solid #384957;border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover,[aria-pressed=true]{background:#374a60;border-color:#95b6dd}
+section{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;margin-top:16px}
+article,aside{background:#17212b;border:1px solid #32414e;border-radius:10px;padding:18px;min-width:0}
+aside{align-self:start;position:sticky;top:12px}
+.a{color:#64e1bc}.b{color:#ff998b}
+.row{display:grid;grid-template-columns:48px 62px 1fr 52px 148px;align-items:center;text-align:left;width:100%;padding:9px 4px;border-radius:3px;background:none;border:1px solid transparent;border-bottom-color:#30404e;gap:7px;font:13px monospace}
+.row[aria-pressed=true]{background:#293a4a;border-color:#719cca}
+.track{position:relative;background:linear-gradient(90deg,transparent 49.5%,#627788 49.5% 50.5%,transparent 50.5%);height:20px}
+.track span{position:absolute;height:12px;top:4px}
+article .line{margin-bottom:14px}
+h2{font-size:22px;margin:10px 0}p{line-height:1.55;color:#cedae5}
+.team{border-top:1px solid #354454;margin-top:16px;padding-top:12px}
+img{width:42px;vertical-align:middle;margin-right:8px;border-radius:4px}
+.team .line{margin:8px 0}
+i{font:12px monospace;background:#354657;padding:4px 6px;border-radius:3px;margin-right:2px}.c{color:#98c2ff}.s{color:#83edca}.d{color:#ffac83}.m{color:#acb5bd}
+.tip{color:#ffdca0;background:#342e26;padding:12px;border-radius:6px}
+@media(max-width:900px){section{grid-template-columns:1fr}aside{position:static;grid-row:1}article{max-height:60vh;overflow:auto}.row{grid-template-columns:39px 42px 1fr 33px 126px;font-size:11px;gap:3px}article{padding:8px}}
+</style><link rel="stylesheet" href="lanes/events.css">
+<main><header><div><small>MOCK MATCH / FIRST 12 MINUTES</small><h1>Lane swings</h1></div><nav></nav></header>
+<div class="line"><div id="metrics"></div><label>Order <select onchange="rank=this.selectedIndex===0;draw(true)"><option>Largest swing</option><option>Chronological</option></select></label></div>
+<section><article></article><aside></aside></section>
+<p><small>30-second differences from Radiant’s perspective. Gold counts creep, courier and hero kills. XP is from lane creeps. Health compares damage taken before regen. ◆ Coaching note available.</small></p></main>
+<script src="lanes/intervals.js"></script><script src="lanes/events.js"></script>
+<script>
+const el=s=>document.querySelector(s)
+let lane=0,metric='gold',rank=true,active
+const fields={gold:'Gold',xp:'XP',hp:'Health trade',cs:'Last hits'}
+const delta=r=>(r.teams[0][metric]-r.teams[1][metric])*(metric==='hp'?-1:1)
+function draw(reset){
+ el('nav').innerHTML=['All lanes','Top','Mid','Bottom'].map((n,i)=>`<button aria-pressed="${lane===i}" onclick="lane=${i};draw(true)">${n}</button>`).join('')
+ el('#metrics').innerHTML=Object.entries(fields).map(([k,v])=>`<button aria-pressed="${metric===k}" onclick="metric='${k}';draw(true)">${v}</button>`).join(' ')
+ const rows=lanes.flatMap((list,j)=>lane&&lane!==j+1?[]:list.map(r=>({...r,j})))
+ rows.sort((a,b)=>rank?Math.abs(delta(b))-Math.abs(delta(a)):a.i-b.i)
+ if(reset)active=0
+ const max=Math.max(1,...rows.map(r=>Math.abs(delta(r))))
+ el('article').innerHTML='<div class="line"><b class="b">← Dire</b><small>'+fields[metric]+' difference</small><b class="a">Radiant →</b></div>'+rows.map((r,k)=>{
+ const d=delta(r)
+ return `<button class="row" aria-pressed="${active===k}" onclick="active=${k};draw(false)"><time>${r.start}</time>${matches[r.j][0]}<span class="track"><span style="${d<0?'right':'left'}:50%;width:${Math.abs(d)*50/max}%;background:${d<0?'#ff998b':'#64e1bc'}"></span></span><b class="${d<0?'b':'a'}">${signed(d)}</b><span>${sequence(r,true)}${r.tip?' ◆':''}</span></button>`
+ }).join('')
+ const r=rows[active]
+ const before=lanes[r.j].slice(0,r.i).reduce((n,v)=>n+delta(v),0)
+ el('aside').innerHTML=`<small>${matches[r.j][0].toUpperCase()} / ${r.start} – ${r.end}</small>
+ <h2>${fields[metric]} · ${signed(before)} → ${signed(before+delta(r))}</h2>
+ <small>Cumulative difference in this lane</small>
+ <p><b>${r.time}</b>　${sequence(r)}</p>
+ ${r.tip?'<p class="tip"><b>Try instead</b>　'+r.tip+'</p>':''}
+ ${r.teams.map((t,j)=>`<div class="team"><div class="line"><b class="${j?'b':'a'}">${j?'Dire':'Radiant'} · +${t.gold} gold</b><span>${chips(t)}</span></div>
+ ${t.heroes.map((h,k)=>`<div class="line"><span><img alt="" src="../../lanes/${h}.png">${h}</span><small>${[...t.code].filter(c=>c===(k?'s':'c')).length} CS　${k?t.share:t.xp-t.share} XP</small></div>`).join('')}
+ <small>${t.hp} HP lost　·　${t.mana} mana spent</small></div>`).join('')}
+ <p><small>C core · S support · D denied · M unclaimed<br>3 melee / ranged / siege when present</small></p>`
+}
+draw(true)
+</script></html>

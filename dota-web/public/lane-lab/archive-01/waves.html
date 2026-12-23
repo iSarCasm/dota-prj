@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wave ledger</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1e293e;background:#eef2f7;font:14px system-ui}
+main{max-width:1250px;margin:auto;padding:32px 4%}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:34px;letter-spacing:-1.5px;margin:6px 0 16px}
+button,select{background:white;border:1px solid #c4cddc;color:inherit;padding:9px 15px;border-radius:5px;cursor:pointer;font:inherit}
+button:hover,button[aria-pressed=true]{background:#273fa0;color:white}
+small,th,label{font:600 12px monospace;color:#59677d}
+section{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;margin-top:18px}
+article,aside{background:white;border:1px solid #d5dce8;border-radius:9px;overflow:hidden}
+aside{padding:20px;align-self:start;position:sticky;top:10px}
+.line{padding:14px 16px}
+.scroll{overflow:auto;max-height:65vh}
+table{border-collapse:collapse;width:100%;text-align:center;font:13px monospace;white-space:nowrap}
+th,td{padding:6px 8px;border-bottom:1px solid #e6eaf2}
+th{position:sticky;top:0;background:#f4f6fb;padding:12px 7px}
+td button{padding:4px 7px;border:0}
+tbody tr{cursor:pointer}tbody tr:hover,.active{background:#e9efff}
+i{display:inline-grid;place-items:center;width:25px;height:24px;border-radius:4px;font:600 12px monospace}
+.C{background:#dce4ff;color:#273fa0}.S{background:#c9f2e7;color:#056350}.D{background:#ffe1d4;color:#96340b}.M{background:#eceef1;color:#566071}
+h2{margin:8px 0;font-size:22px}
+p{line-height:1.55;color:#4a5870}
+summary{cursor:pointer}
+aside .line{padding:10px 0;border-bottom:1px solid #e1e5ee}
+.tip{background:#edf1ff;padding:14px;color:#263c91;border-radius:6px;margin-top:16px;line-height:1.55}
+@media(max-width:850px){section{grid-template-columns:1fr}aside{grid-row:1;position:static}.scroll{max-height:55vh}}
+</style>
+<main>
+<header><div><small>MOCK MATCH / 00:00 – 12:00</small><h1>Wave ledger</h1></div>
+<nav></nav></header>
+<div id="summary"></div>
+<section><article>
+<div class="line"><label>Show <select onchange="mode=this.value;render()"><option>Every wave</option><option>Ranged denies</option><option>Missed XP</option><option>Siege waves</option></select></label><small>Waves by spawn time</small></div>
+<div class="scroll"><table><thead><tr><th>Wave</th><th>Spawn</th><th>3 melee</th><th>Ranged</th><th>Siege</th><th>CS</th><th>Core XP</th><th>Supp XP</th></tr></thead><tbody></tbody></table></div>
+<div class="line" id="key"></div></article><aside></aside></section>
+</main>
+<script>
+// One outcome per creep. A fifth character represents the siege creep.
+const data=[
+ ['Top','Axe','Rubick','Luna','Oracle',
+ 'CCDC CCCS CMCD CCCC CDCD MMDD CCCC SCCC CCCD CCCS CCCCC CCDC CMSC CCMD CCCC CCCC CSDC CCDD CCCC MMMM CCCDC CCCC CSCC CCCM',
+ {5:'Rubick went to stack. Luna forced Axe away from the ranged creep.',19:'Axe and Rubick chased Oracle behind the tower. The full wave died out of range.'},
+ 'Hold the wave near the ramp. Make Luna walk into Counter Helix range to contest the ranged creep.'],
+ ['Mid','Lina',null,'Puck',null,
+ 'CCCD CCCC CCCM CCDC CCCC CCDD CCCC CCCD MMMD CCCC CCCCC CCCC CCCC CDCC CCCC CMCC CCCC CCMD CCCC CCCC CCCCC CCDC CCCD CCCC',
+ {8:'Lina checked both river spots for a Water Rune. Puck shoved the wave into the tower.'},
+ 'Use Dragon Slave to secure the ranged creep before walking to the rune.'],
+ ['Bottom','Slark','Lion','Mars','Mirana',
+ 'CCMM CSSC CCCD CCDM CCCS CCCC CSCC CCMD DCDD CCCC CCCMD CCCC CCCD CCCC CCCC CCCC MMDD CCCC CCSS CDCD CCCCM CCCC CCMM CCCC',
+ {8:'Mirana threatened Arrow from fog. Slark waited behind his tower.',16:'Slark and Lion left to fight at the river. Mars denied both remaining creeps.'},
+ 'Keep a melee creep between Slark and Mirana. Let Lion check the trees while Slark stays in XP range.']
+]
+let lane=0,selected=5,mode='Every wave'
+const clock=i=>String(Math.floor(i/2)).padStart(2,'0')+(i%2?':30':':00')
+const symbols={C:'Core',S:'Support',D:'Denied',M:'Unclaimed'}
+const chip=c=>`<i class="${c}" title="${symbols[c]}">${c}</i>`
+function render(){
+ const [name,core,support,enemy,partner,sequence,notes,tip]=data[lane]
+ const rows=sequence.split(' ').map((s,i)=>{
+  const missed=i in notes
+  const xp=[...s].reduce((n,c,k)=>n+Math.floor([57,57,57,69,88][k]*(c==='D' ? 0.5 : 1)),0)
+  const share=support && (i%4!==3||s.includes('S')) && !missed ? Math.floor(xp/2):0
+  return {s,i,cs:s.replace(/[DM]/g,'').length,coreXP:missed?0:xp-share,share,missed}
+ })
+ const shown=rows.filter(r=>mode==='Every wave'||(mode==='Ranged denies'?r.s[3]==='D':mode==='Missed XP'?r.missed:r.s.length===5))
+ if(!shown.some(r=>r.i===selected)) selected=shown[0].i
+ document.querySelector('nav').innerHTML=data.map(([n],i)=>`<button aria-pressed="${i===lane}" onclick="lane=${i};selected=Number(Object.keys(data[lane][6])[0]);render()">${n}</button>`).join('')
+ const total=k=>shown.reduce((sum,r)=>sum+r[k],0)
+ document.querySelector('#summary').innerHTML=`<b>${[core,support].filter(Boolean).join(' + ')}</b> vs ${[enemy,partner].filter(Boolean).join(' + ')}　 /　 ${shown.length} waves · ${total('cs')} last hits · ${total('coreXP')+total('share')} lane XP`
+ document.querySelector('tbody').innerHTML=shown.map(({s,i,cs,coreXP,share})=>`<tr class="${i===selected?'active':''}" onclick="selected=${i};render()"><td><button aria-pressed="${i===selected}">#${i+1}</button></td><td>${clock(i)}</td><td>${[...s.slice(0,3)].map(chip).join(' ')}</td><td>${chip(s[3])}</td><td>${s[4]?chip(s[4]):'·'}</td><td>${cs}/${s.length}</td><td>${coreXP}</td><td>${support?share:'—'}</td></tr>`).join('')
+ document.querySelector('#key').innerHTML=Object.keys(symbols).filter(c=>support||c!=='S').map(c=>`<span>${chip(c)} ${symbols[c]}</span>`).join('')
+ const {s,coreXP,share,missed}=rows[selected]
+ document.querySelector('aside').innerHTML=`<small>WAVE ${selected+1} / ${clock(selected)}</small>
+ <h2>${missed?'Out of XP range':share?'Shared XP':'Solo XP'}</h2>
+ <p>${notes[selected]||core+' earned '+coreXP+' XP.'+(support?' '+support+' earned '+share+' XP.':'')}</p>
+ ${[...s].map((c,k)=>`<div class="line">${['Melee 1','Melee 2','Melee 3','Ranged','Siege'][k]} <b>${({C:core,S:support,D:enemy+' deny',M:'Unclaimed'})[c]}</b></div>`).join('')}
+ ${missed?'<div class="tip"><b>Try instead</b><br>'+tip+'</div>':''}
+ <p><small>Illustrative XP from lane creeps only. Unclaimed creeps can still grant XP.</small></p>`
+}
+render()
+</script></html>

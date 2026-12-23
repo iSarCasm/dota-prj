@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field notes · Lane vision</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101c1c;color:#f1efe0;font:16px/1.5 system-ui}
+main{width:min(1170px,94%);margin:auto}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:22px 0;border-bottom:1px solid #44504a}
+small,header,button{font:600 12px/1.5 monospace;letter-spacing:1.3px;text-transform:uppercase}
+header b{font-size:15px;color:#dfeb99}
+section{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr;align-items:center;gap:6%;padding:22px 0}
+figure{margin:0;position:relative;aspect-ratio:1;width:min(100%,69vh);justify-self:center}
+svg{width:100%;display:block}
+article{max-width:410px}
+h1{font:normal clamp(38px,4.3vw,62px)/1.03 Georgia,serif;letter-spacing:-1.5px;margin:22px 0}
+p{color:#becdc3;margin:10px 0 28px}
+small{color:#dfeb99}
+aside{border-left:2px solid #dfeb99;padding-left:18px}
+aside p{color:#efeddf}
+button{cursor:pointer;color:inherit;border:1px solid #51665d;padding:10px 16px;background:#152423;border-radius:30px}
+button:hover,button[aria-pressed=true]{background:#dfeb99;color:#182722;border-color:#dfeb99}
+figure button{position:absolute;transform:translate(-50%,-50%);padding:6px 12px;box-shadow:0 4px 14px #07171077}
+img{width:58px;border-radius:6px;vertical-align:middle;margin-right:10px}
+footer{padding:20px 0;border-top:1px solid #44504a}
+nav{display:flex;justify-content:space-evenly;flex:1;gap:6px;flex-wrap:wrap}
+nav button{border:0}
+.key{display:flex;gap:20px;flex-wrap:wrap;font:13px monospace;color:#aec8b9}
+.key b{font-size:19px;vertical-align:middle}
+@media(max-width:750px){section{grid-template-columns:1fr;gap:20px}figure{max-width:470px}article{max-width:none}header{font-size:10px}h1{margin:10px 0}footer button{padding:8px}figure button{padding:3px 8px}}
+</style>
+<main>
+<header><b>⌖ Field notes</b><span>Vision & movement　 /　 00–12 min　 ·　 Mock</span></header>
+<section>
+<figure>
+<svg viewBox="0 0 600 600" role="img" aria-label="Schematic of the three lanes, ward coverage and hero movement">
+<defs>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#a6d6a4" opacity=".13"/></pattern>
+<pattern id="trees" width="53" height="49" patternUnits="userSpaceOnUse"><path d="M6 15l5-9 5 9M31 35l6-10 6 10" fill="none" stroke="#648970" opacity=".45" stroke-width="2"/></pattern>
+<marker id="arrow" orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0L6 3L0 6Z" fill="#ffcb78"/></marker>
+<clipPath id="board"><rect width="600" height="600" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#board)">
+<rect width="600" height="600" fill="#20372e"/>
+<path d="M0 0H600V600L385 367 306 300 180 140Z" fill="#323738"/>
+<rect width="600" height="600" fill="url(#trees)"/>
+<g fill="none" stroke="#101c1c" stroke-linecap="round">
+<path d="M-20 0Q112 163 179 180T315 310T415 417T615 605" stroke-width="67"/>
+<path d="M-20 0Q112 163 179 180T315 310T415 417T615 605" stroke="#28525a" stroke-width="53"/>
+<path d="M-20 0Q112 163 179 180T315 310T415 417T615 605" stroke="#54868a" stroke-width="2" stroke-dasharray="18 10"/>
+<path id="roads" d="M54 546L52 108Q52 52 108 52H546L548 492Q548 548 492 548H52L546 52" stroke-width="29"/>
+<use href="#roads" stroke="#817967" stroke-width="16"/>
+<path d="M55 420L152 403L190 206L53 169M154 400L244 463L231 553M546 150L446 194L402 396L550 420M440 195L350 150L341 51" stroke="#777461" stroke-width="6"/>
+</g>
+<rect width="600" height="600" fill="url(#grid)"/>
+<g fill="#7ae0bc"><circle cx="54" cy="546" r="26"/><rect x="44" y="232" width="16" height="16"/><rect x="234" y="350" width="16" height="16"/><rect x="450" y="540" width="16" height="16"/></g>
+<g fill="#ee9686"><circle cx="546" cy="52" r="26"/><rect x="132" y="44" width="16" height="16"/><rect x="350" y="234" width="16" height="16"/><rect x="540" y="352" width="16" height="16"/></g>
+<g id="overlay"></g>
+</g>
+</svg>
+<button style="top:9%;left:11%">Top</button>
+<button style="top:50%;left:50%">Mid</button>
+<button style="top:91%;left:89%">Bottom</button>
+</figure>
+<article aria-live="polite"></article>
+</section>
+<footer><button aria-label="Previous moment" onclick="show(index-1)">←</button><nav></nav><button aria-label="Next moment" onclick="show(index+1)">→</button></footer>
+</main>
+<script>
+const moments=[
+ ['00:47','Top','Lion','An unseen crossing','Lion slips behind the trees before the first wave. Radiant’s river ward covers the rune but misses his approach to the pull camp.','Scout the tree line before committing to a pull.',[[199,193]],'M302 60Q194 99 138 117T78 168'],
+ ['02:36','Bottom','Rubick','A safer way out','Rubick spots Tidehunter moving through the jungle. He retreats along the lane, keeping the tower between them.','Keep the river entrance in sight while the wave is pushed out.',[[430,425]],'M516 462Q524 540 480 547T368 548'],
+ ['04:09','Mid','Ember Spirit','A blind rune check','Ember crosses the river alone. His team can see the lower rune, but the upper ramp is dark.','Ask the top support to cover the ramp before leaving mid.',[[407,409]],'M358 234Q277 280 226 216L186 190'],
+ ['06:18','Top','Puck','A gap in the river','Puck cuts through the trees to avoid Dire’s river ward. Juggernaut only sees the rotation when Puck reaches the lane.','When mid disappears, fall back toward the tower until the next wave arrives.',[[236,157]],'M252 347Q140 319 129 224T71 129'],
+ ['08:23','Bottom','Witch Doctor','Early warning','Two overlapping wards reveal Witch Doctor before he reaches the lower ramp. Drow has time to retreat.','Approach through the jungle after checking for wards with a Sentry.',[[410,394],[474,466]],'M306 353Q383 415 412 424T511 506'],
+ ['10:51','Mid','Axe','The long flank','Axe skirts the rune ward and approaches behind the mid tower. The route stays out of sight but costs him a wave top.','Wait until the wave is pushed in before making the same rotation.',[[201,187]],'M67 104Q143 68 259 89T402 159L389 206']
+]
+let index=3
+const buttons=[...document.querySelectorAll('figure button')]
+buttons.forEach(b=>b.onclick=()=>{
+ const sameLane=m=>m[1]===b.textContent
+ const next=moments.findIndex((m,i)=>i>index&&sameLane(m))
+ show(next<0?moments.findIndex(sameLane):next)
+})
+const nav=document.querySelector('nav')
+nav.innerHTML=moments.map(([time],i)=>`<button onclick="show(${i})">${time}</button>`).join('')
+function show(i){
+ index=(i+moments.length)%moments.length
+ const [time,lane,hero,title,story,tip,wards,path]=moments[index]
+ buttons.forEach(b=>b.setAttribute('aria-pressed',b.textContent===lane))
+ Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',j===index))
+ document.querySelector('#overlay').innerHTML=wards.map(([x,y])=>`<g transform="translate(${x},${y})"><circle r="81" fill="#ddfe95" fill-opacity=".14" stroke="#ddfe95" stroke-dasharray="4 4"/><path d="M-15 0Q0-18 15 0Q0 18-15 0" fill="#ddfe95"/><circle r="5" fill="#132b22"/></g>`).join('')+`<path d="${path}" fill="none" stroke="#ffcb78" stroke-width="5" stroke-dasharray="9 6" marker-end="url(#arrow)"/>`
+ document.querySelector('article').innerHTML=`<div class="line"><small>${time}　 /　 ${lane}</small><span><img src="../../lanes/${hero}.png" alt="">${hero}</span></div><h1>${title}</h1><p>${story}</p><aside><small>Coach’s note</small><p>${tip}</p></aside><div class="key"><span><b style="color:#ffcb78">⇢</b> Hero path</span><span><b style="color:#ddfe95">◉</b> Ward vision</span></div>`
+}
+show(index)
+</script>
+</html>

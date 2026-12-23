@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player ledger</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff1f5;color:#152239;font:14px system-ui}
+main{max-width:1540px;margin:auto;padding:24px 3%}
+header,nav,.line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{margin:3px 0 12px;font-size:30px;letter-spacing:-1px}
+small,th,label{font:600 12px monospace;color:#59677d}
+button,select{background:white;border:1px solid #c4cddc;color:inherit;padding:7px 14px;border-radius:5px;cursor:pointer;font:inherit}
+button:hover,button[aria-pressed=true]{background:#224fc3;color:white}
+section,article{background:white;border:1px solid #cfdae8;border-radius:8px;overflow:auto}
+article{max-height:60vh}
+table{border-spacing:0;width:100%;text-align:right;font:13px monospace;white-space:nowrap}
+td,th{padding:6px 10px;border-bottom:1px solid #e6ebf3}
+th{background:#f6f8fb;position:sticky;top:0;z-index:1;padding:11px 10px}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:inherit}
+th:first-child{background:#f6f8fb;z-index:2}
+tr{background:white}
+.active{background:#e6efff}
+img{width:43px;vertical-align:middle;border-radius:3px;margin-right:10px}
+section button{padding:3px 8px}
+section td:first-child{font:600 14px system-ui}
+section tbody tr{cursor:pointer}
+tbody tr:hover{background:#edf3fc}
+.line{padding:15px 0}
+.R{color:#027560}.D{color:#b64540}
+.note{font:13px system-ui;text-align:left;white-space:normal;min-width:240px}
+.xp{background:#8d82ff15;color:#503193}
+.hp{color:#b04036}
+.mana{color:#2456ac}
+.tip{background:#fff6db;color:#794804}
+aside{padding:13px 16px;background:#e2eafe;border-left:3px solid #2852bf;margin-top:12px;line-height:1.5}
+tfoot td{font-weight:bold;background:#e9effb}
+@media(max-width:740px){td,th{padding:5px}main{padding:16px 2%}section td:first-child{font-size:12px}img{width:32px;margin-right:4px}}
+</style></head>
+<body><main>
+<header><div><small>PLAYER REVIEW / MOCK MATCH / 00:00 – 12:00</small><h1>Player ledger</h1></div><nav></nav></header>
+<section><table><thead><tr><th>Select a hero</th><th>Side</th><th>LH / DN</th><th>Lane XP</th><th>Hero dmg dealt</th><th>HP lost</th><th>Mana spent</th><th>Regen uses</th><th>Map plays</th></tr></thead><tbody id="roster"></tbody></table></section>
+<aside></aside>
+<div class="line"><b id="title"></b>
+<label>Compare XP with <select id="compare"></select></label>
+<label>Show <select id="filter"><option>All intervals</option><option>Deliveries</option><option>Consumables</option><option>Map plays</option><option>Coaching</option></select></label></div>
+<article><table>
+<thead><tr><th>From</th><th>Melee</th><th>Range</th><th>Siege</th><th>DN</th><th class="xp">XP</th><th id="other"></th><th>XP gap</th><th>Dealt</th><th class="hp">HP lost</th><th class="mana">MP used</th><th>Consumed</th><th>Delivered</th><th class="note">Activity &amp; advice</th></tr></thead>
+<tbody id="rows"></tbody><tfoot></tfoot></table></article>
+<p><small>30s intervals · Last hits and XP from lane creeps only · XP gap per interval · Damage exchanged between heroes before healing · Times mark individual uses, deliveries and plays.</small></p>
+</main>
+<script>
+// Timed mock entries. The last field is an alternative play.
+const teams=[
+ ['Top',['Axe','Rubick','Juggernaut','Crystal Maiden']],
+ ['Mid',['Puck','Ember Spirit']],
+ ['Bottom',['Drow Ranger','Witch Doctor','Tidehunter','Lion']]
+]
+const events=[
+ [
+ ['00:53 Tango','02:42 Boots','04:12 Cuts wave','07:44 Magic Stick','08:48 Vanguard','09:53 Chases courier|Take the siege wave first. Rubick can cover the courier path.'],
+ ['00:17 Observer on ramp','01:25 Clarity','02:15 Pulls hard camp','03:12 Wind Lace','05:24 Kills courier','06:06 Ganks mid|Wait for Axe to shove so he can cover the small camp.','08:15 Mango'],
+ ['01:17 Tango','02:48 Salve','03:32 Boots','04:21 Follows Axe behind tower|Let Axe cut. Hold the wave outside your tower for uncontested XP.','06:35 Phase Boots','09:10 Tango'],
+ ['00:57 Blocks hard camp','02:04 Mango','02:45 Misses pull|Check the spawn and remove the Sentry before leaving lane.','03:39 Clarity','05:02 Boots','07:05 Wisdom rune']
+ ],
+ [
+ ['01:38 Bottle','02:02 Water rune','02:10 Bottle charge','03:51 Bottle charge','05:48 Boots','06:03 Haste rune','06:23 Ganks top|Clear mid before rotating to keep Ember off your tower.','08:20 Bottle charge','10:41 Witch Blade'],
+ ['01:26 Tango','01:54 Bottle','02:04 Water rune','02:21 Bottle charge','03:50 Observer north','04:08 Bottle charge','05:58 Checks wrong rune|Watch Puck’s route and play toward the warded spot.','07:48 Phase Boots','08:01 Shield rune']
+ ],
+ [
+ ['00:52 Tango','02:18 Wraith Band','04:11 Salve','05:07 Power Treads','06:41 Walks into river|Keep the high ground. Let Witch Doctor scout before committing.','08:55 Magic Stick'],
+ ['00:20 Sentry on camp','01:43 Mango','02:53 Stacks small camp','03:15 Pulls stack|Signal the pull so Drow retreats before the wave splits.','04:30 Boots','06:55 Observer at river','09:17 Clarity'],
+ ['01:23 Tango','02:56 Ring of Health','04:05 Magic Stick','05:15 Contests pull|Secure the siege creep before walking to the camp.','06:16 Boots','08:20 Tango'],
+ ['00:54 Blocks small camp','01:15 Mango','02:42 Clarity','03:46 Boots','05:16 Kills courier','06:04 Ganks mid|Smoke before crossing the river ward.','07:42 Tango','09:20 Wind Lace']
+ ]
+]
+const deliveries=['Boots','Wind Lace','Vanguard','Phase Boots','Bottle','Witch Blade','Wraith Band','Power Treads','Ring of Health']
+const uses=['Tango','Salve','Clarity','Mango','Magic Stick','Bottle charge']
+const $=id=>document.getElementById(id)
+const clock=i=>String(Math.floor(i/2)).padStart(2,'0')+(i%2?':30':':00')
+const sum=(rows,key)=>rows.reduce((total,r)=>total+r[key],0)
+const cells=values=>values.map(value=>'<td>'+value+'</td>').join('')
+let lane=0,pick=0,rival=2
+function makeRows(names){
+ const n=names.length/2
+ const heroes=names.map((name,p)=>Array.from({length:24},(_,i)=>{
+   const row={i,m:0,r:0,s:0,dn:0,xp:0,out:0,lost:0,mp:[0,0,80,0,105,0,0,65,0][(i*5+p*2+lane)%9],use:'',item:'',play:'',tip:''}
+   for(const event of events[lane][p]){
+     const [stamp,desc]=event.split('|')[0].split(/ (.*)/)
+     const [min,sec]=stamp.split(':').map(Number)
+     if(min*2+Math.floor(sec/30)!==i) continue
+     const key=uses.includes(desc)?'use':deliveries.includes(desc)?'item':'play'
+     row[key]=stamp+' '+desc
+     row.tip=event.split('|')[1]||''
+   }
+   return row
+ }))
+ for(let i=0;i<24;i++){
+   for(const side of [0,1]){
+     const core=heroes[n*side][i],enemy=heroes[n*(1-side)][i]
+     const sup=n===2?heroes[n*side+1][i]:null
+     const sharing=sup&&!/Pulls|Ganks|rune|Stacks|courier|Blocks/.test(sup.play)&&i%5!==3
+     const seed=lane*11+i*7+side*13
+     const creeps=['m','m','m','r']
+     if(i===10||i===20) creeps.push('s')
+     let xp=0
+     creeps.forEach((k,j)=>{
+       const value=(seed*3+j*5+i*i)%17
+       const denied=value<2
+       if(denied)enemy.dn++
+       else if(value>4)(sharing&&value===8?sup:core)[k]++
+       xp+=Math.floor(({m:57,r:69,s:88})[k]*(denied?0.5:1))
+     })
+     if(sharing)sup.xp=Math.floor(xp/2)
+     core.xp=xp-(sup?.xp||0)
+     for(let j=0;j<n;j++){
+       const actor=heroes[n*side+j][i]
+       const victim=heroes[n*(1-side)+(i+j)%n][i]
+       actor.out=(seed*(j+3)*11)%137+Math.floor(actor.mp*.8)
+       victim.lost+=actor.out
+     }
+   }
+ }
+ return heroes
+}
+function render(){
+ const names=teams[lane][1],n=names.length/2,players=makeRows(names)
+ document.querySelector('nav').innerHTML=teams.map(([name],i)=>`<button aria-pressed="${lane===i}" onclick="lane=${i};pick=0;rival=teams[lane][1].length/2;reset()">${name}</button>`).join('')
+ $('roster').innerHTML=players.map((rows,p)=>{
+   const total=k=>sum(rows,k)
+   return `<tr class="${p===pick?'active':''}" onclick="pick=${p};rival=(pick+${n})%${names.length};reset()"><td><button aria-pressed="${p===pick}"><img src="lanes/${names[p]}.png" alt="">${names[p]}</button></td><td class="${p<n?'R':'D'}">${p<n?'Radiant':'Dire'}</td>${cells([(total('m')+total('r')+total('s'))+' / '+total('dn'),total('xp'),total('out'),total('lost'),total('mp'),rows.filter(r=>r.use).length,rows.filter(r=>r.play).length])}</tr>`
+ }).join('')
+ $('compare').innerHTML=names.map((name,p)=>p===pick?'':`<option value="${p}" ${p===rival?'selected':''}>${name}</option>`).join('')
+ const all=players[pick],focus=all.find(r=>r.tip)
+ const diff=sum(all,'xp')-sum(players[rival],'xp')
+ document.querySelector('aside').innerHTML=`<b>${names[pick]} · ${Math.abs(diff)} lane XP ${diff>=0?'ahead of':'behind'} ${names[rival]}</b>　${focus.play} — ${focus.tip}`
+ const key=['','item','use','play','tip'][$('filter').selectedIndex]
+ const shown=all.filter(r=>!key||r[key]).map(r=>({...r,other:players[rival][r.i].xp}))
+ $('title').textContent=names[pick]+' · '+shown.length+' intervals'
+ $('other').textContent=names[rival]+' XP'
+ function stats(r){
+   const gap=r.xp-r.other
+   return `${cells([r.m,r.r,r.s,r.dn])}<td class="xp">${r.xp}</td><td>${r.other}</td><td class="${gap>0?'R':gap<0?'D':''}">${gap>0?'+':''}${gap}</td><td>${r.out}</td><td class="hp">${r.lost}</td><td class="mana">${r.mp}</td>`
+ }
+ $('rows').innerHTML=shown.map(r=>`<tr><td>${clock(r.i)}</td>${stats(r)}${cells([r.use||'·',r.item||'·'])}<td class="note ${r.tip?'tip':''}">${r.play}${r.tip?'<br><b>Try </b>'+r.tip:''}</td></tr>`).join('')
+ const totals=Object.fromEntries(['m','r','s','dn','xp','other','out','lost','mp'].map(k=>[k,sum(shown,k)]))
+ document.querySelector('tfoot').innerHTML='<tr><td>Shown</td>'+stats(totals)+cells(['use','item','play'].map(k=>shown.filter(r=>r[k]).length))+'</tr>'
+}
+function reset(){$('filter').selectedIndex=0;render();document.querySelector('article').scrollTop=0}
+$('compare').onchange=e=>{rival=+e.target.value;render()}
+$('filter').onchange=()=>{render();document.querySelector('article').scrollTop=0}
+reset()
+</script></body></html>

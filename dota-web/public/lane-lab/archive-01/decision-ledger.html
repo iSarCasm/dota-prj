@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lane review • Decision ledger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f6;font:13px/1.42 system-ui;color:#1c3040;--line:#d5dfe5;--ink:#19374a;--r:#007366;--d:#b44433}
+main{padding:16px 2%;max-width:1900px;margin:auto}
+header,.flex,nav,.stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+header{margin-bottom:12px}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-1px}
+small,th,label{font:600 11px/1.5 system-ui;letter-spacing:.3px;color:#5c7080}
+nav{gap:3px}
+button,select,input{border:1px solid #becdd5;background:white;color:inherit;font:inherit;padding:7px;border-radius:4px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:white;background:var(--ink)}
+article,aside,.panel{background:white;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.panel{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+.panel button{text-align:left;padding:10px 14px;border:0;border-radius:0;border-right:1px solid var(--line)}
+.panel button:hover{background:#e5eef3;color:inherit}
+img{width:36px;vertical-align:middle;border-radius:3px;margin-right:3px}
+.R{color:var(--r)}.D{color:var(--d)}
+section{display:grid;grid-template-columns:minmax(0,1fr) 375px;gap:12px}
+.tools{padding:9px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input{width:150px;cursor:text}
+.scroll{overflow:auto;max-height:calc(100vh - 314px);min-height:390px}
+table{border-collapse:collapse;width:100%;font:12px/1.35 ui-monospace,monospace;text-align:right;white-space:nowrap}
+th,td{padding:6px;border-bottom:1px solid #e4eaee}
+th{position:sticky;top:0;background:#e9eef3;z-index:1}
+th button,td button{padding:2px;border:0;background:none}
+td:nth-child(-n+2),th:nth-child(-n+2){text-align:left}
+tr{cursor:pointer}
+tbody tr:hover,.selected{background:#e5f2fa}
+.selected{box-shadow:inset 3px 0 #0a6b96}
+td.event{font:13px/1.35 system-ui;white-space:normal;min-width:165px;max-width:300px}
+footer{padding:8px 12px;color:#586b79;font-size:12px}
+aside{padding:15px;align-self:start}
+h2{font-size:20px;line-height:1.2;margin:6px 0}
+h3{font-size:12px;margin:12px 0 6px}
+aside td,aside th{padding:4px 2px}
+aside td:nth-child(2),aside th:nth-child(2){text-align:right}
+aside tbody tr{cursor:default}
+.chip{font:bold 11px monospace;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:3px;background:#dce8f5;color:#255182;margin-right:2px}
+.s{background:#d3f0e9;color:#046753}.x{background:#ffe0d6;color:#b43815}.m{background:#e2e6e7;color:#6a7175}
+.note{padding:10px;background:#fcf0df;border-left:3px solid #bd7627;margin-top:12px}
+.note p{margin-top:6px}
+.stats{background:var(--ink);color:white;padding:8px 12px;font-size:12px}
+.stats b{font-size:15px}
+@media(max-width:1100px){section{grid-template-columns:1fr}.scroll{height:44vh;min-height:260px}.panel{grid-template-columns:1fr}.panel button{padding:6px 12px}aside{overflow:auto}}
+</style>
+<main>
+<header><div><small>MOCK MATCH 8119027542　/　00:00 – 12:00</small><h1>Decision ledger</h1></div><nav></nav></header>
+<div class="panel"></div>
+<section><article>
+<div class="tools">
+<select aria-label="Decision cost" id="side"><option>All intervals</option><option>Radiant errors</option><option>Dire errors</option><option>Cost ≥ 100g</option></select>
+<select id="category" aria-label="Event type"><option>All actions</option></select>
+<input type="search" placeholder="Find hero or event" aria-label="Search" id="find">
+<button id="clear">Reset</button></div>
+<div class="stats"></div>
+<div class="scroll"><table><thead></thead><tbody id="rows"></tbody></table></div>
+<footer>Each row covers two waves. Paired values show <b class="R">Radiant</b> / <b class="D">Dire</b>. Δ gold includes kills and objectives. Cost estimates the avoidable gold loss to the team in color. Tap a time to inspect both waves.</footer>
+</article>
+<aside></aside></section>
+</main>
+<script>
+// Event second, type, actual play, change in Radiant gold lead, signed opportunity cost (+ for Radiant errors), alternative.
+const fixtures=[
+['Top',['Axe','Rubick','Juggernaut','Crystal Maiden'],[
+[42,'Vision','Rubick blocks the small camp with a Sentry. Maiden spends 115 mana on Nova instead of scouting.',45,-40,'Maiden can check the spawn box and save a Sentry for the first pull.'],
+[18,'Delivery','Axe receives Ring of Protection and two Tangos. Rubick absorbs two hits while Axe eats one.',80,0,'Rubick should keep screening Axe until the Tango finishes.'],
+[14,'Pull','Maiden leaves for the blocked camp. Axe secures the ranged creep before she returns.',92,-65,'Deward before the next spawn and contest Axe with Juggernaut until then.'],
+[47,'Pull','Rubick pulls the hard camp. Juggernaut spins on isolated Axe and forces him out of XP range.',-148,125,'Wait for Blade Fury to end before pulling. Save Telekinesis for Maiden.'],
+[23,'Trade','Axe uses a Salve within attack range. Maiden cancels it with one hit, costing Axe most of the heal.',-89,85,'Walk behind the tower before using the Salve. Rubick can hold the wave.'],
+[36,'Courier','Rubick kills Juggernaut’s courier carrying Boots. Juggernaut backs away from the next ranged creep.',125,-98,'Route the courier behind the tier one and collect Boots under tower.'],
+[21,'Gank','Puck arrives with Haste. Axe calls Juggernaut and Puck finishes the kill. Maiden retreats.',352,-290,'When Puck vanishes, leave the river side and wait behind tower until Haste expires.'],
+[8,'Delivery','Rubick receives Arcane Boots and restores Axe’s mana. Axe holds the wave outside tower.',45,0,'Keep one cast of Call available as Juggernaut returns.'],
+[54,'Vision','Maiden removes the camp block but reveals herself to an Observer. Rubick steals the next pull.',69,-52,'Sweep the cliff before standing in the open to deward.'],
+[16,'Pull','Maiden pulls a stacked small camp. Rubick walks through the river and arrives after it dies.',-110,90,'Approach along the treeline at 09:10 and intercept the pull.'],
+[31,'Farm','Axe cuts the next wave. Juggernaut spends Blade Fury on Axe while the tower kills the catapult.',144,-78,'Take the siege creep first and let Maiden zone Axe.'],
+[13,'Trade','Juggernaut uses Wand and dodges Call with Blade Fury. Axe and Rubick retreat to their tower.',-85,54,'Lead with Fade Bolt and bait Blade Fury before using Call.']
+]],
+['Mid',['Puck',null,'Ember Spirit',null],[
+[25,'Farm','Puck spends Orb for a ranged creep. Ember uses Flame Guard to secure the return deny.',-47,42,'Hit Ember and the low ranged creep with the same Orb.'],
+[48,'Delivery','Ember receives Bottle. Puck breaks the first charge with an attack from high ground.',68,-38,'Step beyond Puck’s attack range before using Bottle.'],
+[2,'Rune','Puck takes the north Water Rune. Ember checks the same spot and misses the next wave.',116,-92,'Use the south ramp while Puck is showing north.'],
+[33,'Trade','Ember uses Chains after Puck spends Phase Shift. Puck loses 250 HP and uses two Bottle charges.',-98,74,'Save Phase Shift until Ember commits to the trade.'],
+[5,'Rune','Ember claims the south Water Rune. Puck refills Bottle north and both return to lane.',0,0,'Keep the split while both supports are visible.'],
+[42,'Vision','Puck plants an Observer on the northern cliff. Ember leaves his Sentry on the courier.',66,-54,'Bring detection with the next Bottle refill before the power rune.'],
+[1,'Rune','Puck takes Haste and ganks top. Ember farms under tower and pushes the next wave.',-160,124,'Orb through the creeps before leaving for top to slow the push.'],
+[24,'Delivery','Ember receives Phase Boots and a Clarity. Puck breaks the Clarity immediately with Orb.',62,-40,'Use Clarity after Puck spends Orb.'],
+[3,'Rune','Ember takes Double Damage and heads bottom without clearing mid. Puck gets free tower damage.',132,-90,'Use Sleight to thin the wave before moving downriver.'],
+[18,'Gank','Lion Hexes Puck from fog. Ember returns from bottom and secures the kill.',-340,285,'Play the warded north side while Lion is missing. Keep Orb for escape.'],
+[29,'Farm','Ember uses Flame Guard to shove. Puck arrives too late for the siege creep.',-110,80,'Teleport to the tower after respawning to catch the siege wave.'],
+[37,'Vision','Puck dewards the south river. Ember spends Chains on an illusion and yields the ramp.',80,-61,'Check the illusion with a right click before committing Chains.']
+]],
+['Bottom',['Drow Ranger','Witch Doctor','Tidehunter','Lion'],[
+[55,'Vision','Lion body-blocks the small camp. Drow gets a free first wave while Lion is away.',43,-38,'Block with a Sentry before the horn and pressure Drow at the first wave.'],
+[24,'Trade','Drow spends 60 mana on Frost Arrows. Tidehunter uses a Tango after losing 280 HP.',87,-62,'Drag melee creeps back instead of walking into Drow’s range.'],
+[15,'Pull','Witch Doctor pulls the small camp. Drow stays near tower for solo XP.',102,-84,'Lion can contest the camp while Tidehunter holds lane.'],
+[38,'Delivery','Tidehunter receives Boots and Magic Stick. Drow spends two attacks on Lion and misses a deny.',-55,39,'Move between shots and keep the ranged creep within deny range.'],
+[26,'Vision','Witch Doctor places an Observer near the river. Lion’s Sentry misses the cliff.',57,-50,'Place the Sentry between the cliff and lane entrance to cover both.'],
+[32,'Farm','Drow waits for the siege creep. Lion drains her mana from fog and Tidehunter denies it.',-96,84,'Use high ground vision and hit the siege creep before Lion channels.'],
+[51,'Courier','Lion intercepts Witch Doctor’s courier with a Salve and Sentry. Doctor walks back to base.',-139,110,'Meet the courier behind tower while Lion is off the map.'],
+[44,'Delivery','Drow receives Power Treads and a Wand. Witch Doctor teleports back and hides behind trees.',69,0,'Keep Doctor hidden until Lion steps forward.'],
+[18,'Gank','Ember dives with Double Damage. Drow uses Wand and Doctor bounces Cask. Drow kills Lion.',320,-268,'Lion can wait for the next wave to tank the tower before committing.'],
+[9,'Trade','Tidehunter spends Gush on Drow. Doctor heals her and Lion leaves for mid.',112,-91,'Hold Gush until Lion returns or use it to stop the pursuit.'],
+[36,'Farm','Drow secures the catapult and takes the tower while Tidehunter chases Doctor.',376,-210,'Clear the wave with Anchor Smash before chasing Doctor.'],
+[17,'Pull','Lion pulls the hard camp. Drow chases a low courier and misses the pull.',-115,84,'Contest the camp with Doctor and leave the courier alone.']
+]]]
+const $=sel=>document.querySelector(sel)
+const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
+const sum=(a,key)=>a.reduce((v,x)=>v+x[key],0)
+const signed=n=>(n>0?'+':'')+n
+const tag=(n,label)=>`<b class="${n>0?'R':n<0?'D':''}">${label}</b>`
+const outcomes=['cccc','cccx','ccsc','cxcm','ccmc','cccs','cxcx','cccc']
+const data=fixtures.flatMap(([lane,heroes,events],l)=>{
+ let lead=0
+ return events.map(([sec,type,text,delta,error,tip],m)=>{
+  lead+=delta
+  const id=m*3+l
+  const stats=heroes.map((hero,k)=>({hero,cs:0,deny:0,xp:0,hp:80+(id*53+k*79)%340,mp:30+(id*19+k*61)%155}))
+  if(id===7)stats[0].hp=250
+  if(id===5){stats[0].mp=60;stats[2].hp=280}
+  if(id===0)stats[3].mp=115
+  const teams=[0,2].map(k=>{
+   const sign=k?-1:1,core=stats[k],sup=stats[k+1],enemy=stats[2-k]
+   const waves=[0,1].map(w=>{
+    const missing=(id===9&&k===0&&w===1)||(id===7&&k===2&&w===0)||(id===19&&k===0)||(id===28&&k===0&&w===1)
+    let s=missing?'mmmm':outcomes[(id*3+w*5+k)%8]
+    if(delta*sign>=85)s='cccc'
+    if(!sup.hero)s=s.replaceAll('s','c')
+    if(!w&&(m===5||m===10))s+=((id===30&&k===2)||(id===17&&k===0))?'x':delta*sign>0?'c':'m'
+    if(id===9&&k===0)s=w?'mmmm':'ccsc'
+    if(id===6&&k===0)s='cccc'
+    if(id===32&&k===0&&!w)s='ccccc'
+    if(id===1&&k===0)s='cccx'
+    const alone=(id===8&&k===0)||(id===29&&k===2)||(id===18&&k===2&&w===1)||(id===26&&k===2&&w===1)
+    if(alone)s=s.replaceAll('s','c')
+    ;[...s].forEach((code,i)=>{
+     if(code==='x')enemy.deny++
+     if(code==='c')core.cs++
+     if(code==='s')sup.cs++
+     const xp=missing?0:Math.floor([57,57,57,69,88][i]*(code==='x'?.5:1))
+     const share=sup.hero&&!alone?Math.floor(xp/2):0
+     core.xp+=xp-share;sup.xp+=share
+    })
+    return s
+   })
+   return {waves,cs:core.cs+sup.cs,xp:core.xp+sup.xp}
+  })
+  return {id,l,lane,m,time:60*m+sec,type,text,tip,delta,lead,error,cost:Math.abs(error),stats:stats.filter(p=>p.hero),teams,cs:teams[0].cs-teams[1].cs,xp:teams[0].xp-teams[1].xp}
+ })
+})
+let lane=-1,selected=18,key='time',order=1
+const fields=[['time','Play'],['text','Decision & outcome'],['cs','CS'],['xp','XP'],['delta','Δ gold'],['lead','Lead'],['cost','Cost']]
+const pair=(row,k)=>row.teams.map((t,i)=>tag(i?-1:1,t[k])).join(' / ')
+$('#category').innerHTML+=[...new Set(data.map(e=>e.type))].map(t=>'<option>'+t+'</option>').join('')
+function setLane(i){lane=i;render()}
+function sortBy(k){order=key===k?-order:k==='time'||k==='text'?1:-1;key=k;render()}
+function pick(id){
+ selected=id
+ document.querySelectorAll('#rows tr').forEach(tr=>tr.classList.toggle('selected',+tr.dataset.id===id))
+ const e=data.find(r=>r.id===id)
+ if(!e){$('aside').innerHTML='No matching plays. Clear a filter to continue.';return}
+ const heroes=fixtures[e.l][1]
+ const codes={c:'Core',s:'Support',m:'Unclaimed',x:'Enemy core deny'}
+ $('aside').innerHTML=`<small>${clock(e.time)} · ${e.lane.toUpperCase()} · ${clock(e.m*60)} – ${clock(e.m*60+60)}</small>
+ <h2>${e.type} · ${tag(e.delta,signed(e.delta)+'g')}</h2><p>${e.text}</p>
+ <div class="note"><b>${e.error?(e.error>0?'Radiant':'Dire')+' · ~'+e.cost+'g at risk':'Keep this play'}</b><p>${e.tip}</p></div>
+ <h3>Wave detail · spawn time</h3>
+ <table><thead><tr><th>Time</th><th class="R">Radiant CS</th><th class="D">Dire CS</th></tr></thead><tbody>
+ ${[0,1].map(w=>`<tr><td>${clock(e.m*60+w*30)}</td>${e.teams.map(t=>'<td>'+[...t.waves[w]].map((c,i)=>`<span class="chip ${c}" title="${['Melee','Melee','Melee','Ranged','Siege'][i]} · ${codes[c]}">${c.toUpperCase()}</span>`).join('')+'</td>').join('')}</tr>`).join('')}</tbody></table>
+ <small>3 melee → ranged → siege if present<br>C core · S support · X enemy core deny · M unclaimed</small>
+ <h3>Hero totals · this minute</h3>
+ <table><thead><tr><th>Hero</th><th>CS</th><th>DN</th><th>XP</th><th>HP↓</th><th>MP↓</th></tr></thead><tbody>${e.stats.map(p=>`<tr><td class="${heroes.indexOf(p.hero)<2?'R':'D'}">${p.hero}</td>${['cs','deny','xp','hp','mp'].map(k=>'<td>'+p[k]+'</td>').join('')}</tr>`).join('')}</tbody></table>
+ <small>Core first per team. Lane creep XP, incoming hero damage and mana spent. Values are illustrative.</small>`
+}
+function render(){
+ $('nav').innerHTML=['All lanes',...fixtures.map(f=>f[0])].map((n,i)=>`<button aria-pressed="${i-1===lane}" onclick="setLane(${i-1})">${n}</button>`).join('')
+ $('.panel').innerHTML=fixtures.map(([name,heroes],l)=>{
+  const end=data.filter(e=>e.l===l),g=sum(end,'delta'),x=sum(end,'xp')
+  const faces=k=>heroes.slice(k,k+2).filter(Boolean).map(h=>`<img src="../../lanes/${h}.png" alt="${h}" title="${h}">`).join('')
+  return `<button onclick="setLane(${l})"><div class="flex"><b>${name} · 12:00</b><span>${tag(g,(g>0?'Radiant':'Dire')+' +'+Math.abs(g)+'g')}</span></div><div class="flex">${faces(0)}<span>${tag(x,signed(x)+' XP')}</span><span>${faces(2)}</span></div></button>`
+ }).join('')
+ const rows=data.filter(e=>(lane<0||lane===e.l)&&[true,e.error>0,e.error<0,e.cost>=100][$('#side').selectedIndex]&&(!$('#category').selectedIndex||$('#category').value===e.type)&&[e.lane,e.text,e.tip,...fixtures[e.l][1]].join(' ').toLowerCase().includes($('#find').value.trim().toLowerCase())).sort((a,b)=>order*(typeof a[key]==='string'?a[key].localeCompare(b[key]):a[key]-b[key]))
+ $('.stats').innerHTML=`<span><b>${rows.length}</b> intervals</span>${['Radiant','Dire'].map((t,k)=>`<span>${t} cost <b>~${sum(rows.filter(e=>k?e.error<0:e.error>0),'cost')}g</b></span>`).join('')}<span>Signed values favor Radiant when positive</span>`
+ $('article thead').innerHTML='<tr>'+fields.map(([k,n])=>`<th><button onclick="sortBy('${k}')">${n} ${key===k?order>0?'↑':'↓':'↕'}</button></th>`).join('')+'</tr>'
+ $('#rows').innerHTML=rows.map(e=>`<tr data-id="${e.id}" onclick="pick(${e.id});if(innerWidth<=1100)document.querySelector('aside').scrollIntoView({block:'nearest'})"><td><button>${clock(e.time)}</button><br><small>${e.lane}</small></td><td class="event"><small>${e.type} · </small>${e.text}</td><td>${pair(e,'cs')}</td><td>${pair(e,'xp')}</td><td>${tag(e.delta,signed(e.delta))}</td><td>${tag(e.lead,signed(e.lead))}</td><td>${tag(e.error,e.cost?(e.error>0?'R ':'D ')+e.cost:'—')}</td></tr>`).join('')
+ pick(rows.some(r=>r.id===selected)?selected:rows[0]?.id)
+ $('.scroll').scrollTop=0
+}
+$('#side').onchange=$('#category').onchange=$('#find').oninput=render
+$('#clear').onclick=()=>{lane=-1;key='time';order=1;$('#side').selectedIndex=$('#category').selectedIndex=0;$('#find').value='';render()}
+render()
+</script>
+</html>

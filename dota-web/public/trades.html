@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade room · Lane review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#342b24,transparent 60%),#111112;color:#f4eee2;font:16px/1.5 system-ui}
+main{max-width:1140px;margin:auto;padding:32px 4vw 60px}
+.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,small,.tag,.time,button{font: bold 12px/1.5 monospace;letter-spacing:1px;text-transform:uppercase}
+header{border-bottom:1px solid #55483a;padding-bottom:15px;color:#c1b6a9}
+b,.time,.tag{color:#f6bf63}
+h1,h2,.vs{margin:0;font-family:Impact,'Arial Narrow',sans-serif;font-weight:900;letter-spacing:-.045em;text-transform:uppercase;font-style:italic;line-height:1}
+h1{font-size:clamp(38px,6vw,72px)}
+.title{margin:32px 0 24px}
+button{cursor:pointer;border:1px solid #544e47;color:#d8d0c6;background:#1a1919;padding:11px 18px}
+button:hover{border-color:#f6bf63}
+button[aria-pressed=true]{background:#f6bf63;color:#201708;border-color:#f6bf63}
+nav{gap:5px}
+#rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#rounds button{text-align:left;letter-spacing:0;text-transform:none;font:600 15px system-ui}
+#rounds span{margin-right:12px;font-family:monospace;opacity:.8}
+.arena{display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;margin:22px 0}
+.vs{text-align:center;font-size:36px;color:#8f7f69}
+.hero{position:relative}
+.photo{position:relative;overflow:hidden;border-top:3px solid var(--color);background:#141413}
+.photo img{display:block;width:100%;aspect-ratio:2.4;object-fit:cover}
+.caption{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;background:linear-gradient(transparent 28%,#111112 100%)}
+h2{font-size:clamp(22px,3vw,40px)}
+.caption small{color:var(--color)}
+.dire{text-align:right}
+.track{background:#333132;height:19px;position:relative;margin-bottom:7px}
+.track i{position:absolute;left:0;height:100%;background:var(--bar)}
+.dire .track i{left:auto;right:0}
+.track i:first-child{background:#b35043}
+.track i:nth-child(2){background:#f8e4a6}
+.track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#10101270 calc(10% - 2px) 10%)}
+.stats{display:flex;justify-content:space-between;align-items:baseline;font:700 16px/1.8 monospace}
+.dire .stats{flex-direction:row-reverse}
+.stats span{color:var(--bar)}
+.action{font-size:14px;color:#c9c2bb;min-height:42px;margin-top:14px}
+.control{border-block:1px solid #443e37;padding:14px 0}
+input{accent-color:#f6bf63;flex:1;min-width:85px;cursor:pointer}
+.report{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:24px}
+p{margin:6px 0 0}
+@media(max-width:740px){
+main{padding:16px 4%}
+#rounds button{padding:8px;font-size:12px}
+#rounds span{display:block}
+.arena{grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.photo img{aspect-ratio:1.05}
+.vs{display:none}
+.caption{padding:7px}
+h2{font-size:16px}
+.stats,.action{font-size:12px}
+.stats small,small,header{font-size:10px}
+.report{grid-template-columns:1fr;gap:16px}
+.control nav{width:100%}
+button{padding:9px;flex:1}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="row"><b>✦ Match lab / Trading</b><span>00:00 – 12:00 · Mock replay</span></header>
+<div class="row title"><h1>Trade room</h1><nav id="lanes" aria-label="Lane"></nav></div>
+<div id="rounds" aria-label="Exchange"></div>
+<div id="arena" class="arena"></div>
+<div class="row control">
+<nav id="phases" aria-label="Trade phase"></nav>
+<input aria-label="Scrub trade phase" id="scrub" type="range" min="0" max="2" value="1">
+<span class="time" id="clock"></span>
+</div>
+<div class="report" aria-live="polite" id="report"></div>
+</main>
+<script>
+// Per fighter: hero, max HP, max mana, [HP, mana, action] at each phase.
+const duels = [
+[
+ ['01:12','Creep aggro',
+ ['Axe',780,315,[730,290,'Steps past his melee creeps.'],[458,290,'Takes three attacks and a full wave of creep damage.'],[570,300,'Eats a Tango and backs off.']],
+ ['Juggernaut',680,300,[642,278,'Holds near the ranged creep.'],[514,278,'Trades two hits, then breaks creep aggro.'],[540,288,'Keeps his Tango for the next wave.']],
+ 'Juggernaut saves his regen','Axe gives up 144 more HP in the exchange. Even after using a Tango he has less of his health bar left.',
+ 'Drag the melee creeps toward your ranged creep first. Take the fight once their attacks are committed.'],
+ ['04:38','Support ambush',
+ ['Rubick',760,480,[701,380,'Approaches from behind the trees.'],[590,270,'Lifts Maiden into the creep wave.'],[616,294,'Holds the pull camp.']],
+ ['Crystal Maiden',680,540,[640,411,'Walks in alone to unblock the camp.'],[257,296,'Casts Nova to escape.'],[385,324,'Uses a Tango behind the tower.']],
+ 'Rubick controls the pull','Maiden spends a spell and a Tango yet still needs another reset before contesting the camp.',
+ 'Wait for Juggernaut to shove the lane. Approach the camp together while Axe takes the wave.'],
+ ['09:24','Spin bait',
+ ['Axe',1240,430,[1100,311,'Shows in the middle of the wave.'],[902,311,'Runs out of Blade Fury with Phase Boots.'],[956,343,'Re-enters as the spin expires.']],
+ ['Juggernaut',1080,450,[794,230,'Closes from the river.'],[650,110,'Spends Blade Fury chasing Axe.'],[774,150,'Uses a Tango and waits at the tower.']],
+ 'Axe buys a safe wave','Juggernaut loses less health but spends his escape. Axe steps between him and the ranged creep.',
+ 'Save Blade Fury for the lift or a guaranteed kill. Use the threat of spin to secure last hits.']
+],
+[
+ ['02:00','Water rune',
+ ['Puck',720,520,[552,202,'Holds Orb for the rune.'],[412,102,'Orbs through Ember to the river.'],[640,314,'Takes Water and drinks a Bottle charge.']],
+ ['Ember Spirit',790,390,[619,235,'Moves toward the same rune.'],[468,155,'Casts Chains after the Orb leaves.'],[500,178,'Returns to lane with an empty Bottle.']],
+ 'Puck wins the reset','The damage is close. Rune control creates the real swing in both health and mana.',
+ 'Contest before Puck launches Orb, or move toward the opposite rune while it is still available.'],
+ ['05:25','Shield timing',
+ ['Puck',920,650,[813,450,'Lines up Orb through the wave.'],[564,250,'Uses Orb and Rift into Flame Guard.'],[706,352,'Drinks the last Bottle charge.']],
+ ['Ember Spirit',1020,460,[893,360,'Activates Flame Guard.'],[788,260,'Walks Puck off the ranged creep.'],[836,284,'Saves Bottle for the river.']],
+ 'Ember holds the hill','Puck spends 200 mana for only 105 HP of damage. Ember keeps the high ground.',
+ 'Use physical attacks during Flame Guard. Keep Rift available until the shield fades.'],
+ ['10:44','Bottle cancel',
+ ['Puck',1180,860,[976,680,'Waits near the high ground.'],[776,580,'Lands Orb just as Ember drinks.'],[835,631,'Shoves the next wave.']],
+ ['Ember Spirit',1350,620,[734,184,'Attempts to refill in vision.'],[425,104,'Loses Bottle healing and casts Chains.'],[482,148,'Retreats toward base.']],
+ 'Puck forces a retreat','The canceled Bottle leaves Ember too low to hold the next wave.',
+ 'Break vision before drinking. Leave a remnant in lane if a trip to base is likely.']
+],
+[
+ ['00:49','Frost arrows',
+ ['Drow Ranger',640,315,[600,290,'Stays at the edge of attack range.'],[514,254,'Lands three Frost Arrows.'],[540,267,'Denies the ranged creep.']],
+ ['Tidehunter',800,320,[744,270,'Walks uphill toward Drow.'],[506,270,'Takes three arrows while closing.'],[629,282,'Uses a Tango.']],
+ 'Drow controls the wave','For 36 mana Drow forces a Tango and still has enough health to keep attacking.',
+ 'Pull creep aggro from the trees to shorten the exposed walk.'],
+ ['03:16','Salve interrupted',
+ ['Witch Doctor',740,460,[490,314,'Moves into the tree line.'],[335,234,'Casts Cask and starts a Salve.'],[313,264,'Lion interrupts the Salve with an attack.']],
+ ['Lion',720,490,[650,407,'Keeps vision through a ward.'],[505,307,'Stuns Witch Doctor.'],[534,339,'Finds one last hit through the trees.']],
+ 'Lion denies the reset','Witch Doctor loses his Salve and leaves Drow alone for the next wave.',
+ 'Move behind the tower before healing. Check the tree line for an Observer on the next pass.'],
+ ['08:52','Stick turnaround',
+ ['Drow Ranger',1040,465,[799,228,'Holds ten Magic Stick charges.'],[244,108,'Survives Gush and casts Gust.'],[435,289,'Uses Stick and kites backward.']],
+ ['Tidehunter',1360,490,[790,250,'Commits under the tower.'],[327,160,'Takes tower hits during the chase.'],[378,191,'Escapes with no healing left.']],
+ 'Drow survives the dive','Drow loses more HP on contact. Stored charges and tower damage reverse the advantage.',
+ 'Check Stick charges before diving. Hold Gush until Lion is in range to chain his stun.']
+]
+]
+const el=id=>document.getElementById(id)
+let lane=0,round=0,phase=1
+function tabs(id,labels,current,choose){
+ const container=el(id)
+ container.replaceChildren()
+ labels.forEach((label,i)=>{
+   const button=document.createElement('button')
+   button.innerHTML=label
+   button.setAttribute('aria-pressed',i===current)
+   button.onclick=()=>{choose(i); render();el(id).children[i].focus({preventScroll:true})}
+   container.append(button)
+ })
+}
+function fighter([hero,hp,mp,...steps],dire){
+ const meter=(idx,max,label,color)=>{
+   const value=steps[phase][idx], prev=steps[Math.max(0,phase-1)][idx], delta=value-prev
+   const width=n=>100*n/max+'%'
+   return `<div style="--bar:${color}"><div class="stats"><span>${value} ${label}</span><small>${phase?(delta>0?'+':'')+delta:' / '+max}</small></div>
+   <div class="track"><i style="width:${width(prev)}"></i><i style="width:${width(value)}"></i><i style="width:${width(Math.min(prev,value))}"></i></div></div>`
+ }
+ return `<section class="hero ${dire?'dire':''}" style="--color:${dire?'#ff8462':'#91eabb'}">
+ <div class="photo"><img src="lanes/${hero}.png" alt=""><div class="caption"><small>${dire?'Dire':'Radiant'}</small><h2>${hero}</h2></div></div>
+ ${meter(0,hp,'HP','#9bda71')}${meter(1,mp,'MP','#6eaffe')}
+ <div class="action">${steps[phase][2]}</div></section>`
+}
+function render(){
+ const [time,title,a,b,outcome,why,tip]=duels[lane][round]
+ tabs('lanes',['Top','Mid','Bottom'],lane,i=>{lane=i;round=0})
+ tabs('rounds',duels[lane].map(d=>'<span>'+d[0]+'</span>'+d[1]),round,i=>round=i)
+ tabs('phases',['Before','Contact','Recovery'],phase,i=>phase=i)
+ el('arena').innerHTML=fighter(a,false)+'<div class="vs">VS</div>'+fighter(b,true)
+ el('scrub').value=phase
+ const [m,s]=time.split(':').map(Number)
+ const t=m*60+s+[-5,0,25][phase]
+ el('clock').textContent=[Math.floor(t/60),t%60].map(x=>String(x).padStart(2,'0')).join(':')
+ el('report').innerHTML=`<div><div class="tag">${outcome}</div><p>${why}</p></div><div><div class="tag">Next time</div><p>${tip}</p></div>`
+}
+el('scrub').oninput=e=>{phase=+e.target.value;render()}
+render()
+</script>
+</body>
+</html>

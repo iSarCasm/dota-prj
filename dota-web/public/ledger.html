@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lane worksheet</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f9;color:#172843;font:14px system-ui}main{padding:24px 3%;max-width:1750px;margin:auto}
+header,nav,.line,.stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.line{justify-content:space-between}
+h1{font-size:30px;letter-spacing:-1px;margin:4px 0}small,th{color:#566682;font:600 12px system-ui}
+button,select,input{cursor:pointer;font:inherit;border:1px solid #c8d1e1;background:white;color:inherit;padding:8px 14px;border-radius:6px}
+button:hover,[aria-pressed=true]{color:white;background:#2845ae}
+.stats{margin:18px 0;gap:16px}.stats div{flex:1;border-left:3px solid #8098ed;padding-left:12px;min-width:145px}.stats b{display:block;font-size:20px}
+article{background:white;border:1px solid #d7deea;border-radius:9px;overflow:hidden}.line{padding:12px 15px}
+.scroll{overflow:auto;max-height:64vh}table{border-collapse:separate;border-spacing:0;width:100%;font:13px ui-monospace,monospace;white-space:nowrap;text-align:center}
+thead{position:sticky;top:0;z-index:2;background:#eef2fa}th,td{padding:7px 6px;border-bottom:1px solid #e1e7f1}
+tbody tr:not(.detail){cursor:pointer}tbody tr:hover,.open{background:#edf3ff}
+td:first-child{position:sticky;left:0;background:#f6f8fc}td button{padding:4px 6px}
+td:last-child,.detail td{text-align:left;white-space:normal;font:13px/1.45 system-ui;min-width:264px}
+.a{color:#056958;background:#e2f6ef}.b{color:#993958;background:#fbeaf0}
+i{font:600 12px monospace;display:inline-block;padding:4px 5px;margin:1px;border-radius:3px}
+.c{background:#dbe5ff;color:#2946a0}.d{background:#ffded1;color:#a33d10}.s{background:#c8f1e5;color:#085848}.m{background:#e9edf3;color:#59647a}
+.tip{color:#ac5200;font-weight:bold}.detail div{padding:5px 12px}.detail td{background:#fff9ec}.detail span{display:inline-block;margin-right:22px}
+@media(max-width:700px){.scroll{max-height:58vh}input{width:155px}}
+</style><link rel="stylesheet" href="lanes/events.css">
+<main><header><div><small>MOCK MATCH　/　00:00 – 12:00</small><h1>Lane worksheet</h1></div><nav></nav></header>
+<section class="stats"></section>
+<article><div class="line"><div><select aria-label="Event type" onchange="mode=this.value;draw()"><option>All intervals</option><option>Tips only</option><option>Trade & regen</option><option>Vision & camps</option><option>Delivery & courier</option><option>Runes & fights</option></select>
+<input type="search" placeholder="Find hero, item, event…" oninput="query=this.value.toLowerCase();draw()"></div><small id="count"></small></div>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+<div class="line"><span><i class="c">C</i> Core　<i class="s">S</i> Support　<i class="d">D</i> Enemy deny　<i class="m">M</i> Unclaimed</span><small>3 melee → ranged → siege when present　·　HP lost / mana spent</small></div></article>
+<p><small>Mock values per 30 seconds. Gold includes last hits, hero and courier kills only. XP covers lane creeps. Select a time for the split.</small></p></main>
+<script src="lanes/intervals.js"></script><script src="lanes/events.js"></script>
+<script>
+let lane=0,mode='All intervals',query='',openRow=4
+const groups={'Trade & regen':['Trade','Regen'],'Vision & camps':['Vision','Block','Pull','Stack'],'Delivery & courier':['Delivery','Courier'],'Runes & fights':['Rune','Kill','Gank','Siege']}
+const el=s=>document.querySelector(s)
+function draw(){
+ const rows=lanes[lane],names=rows[0].teams.map(t=>t.heroes.join(' + '))
+ const shown=rows.filter(r=>(mode==='All intervals'||(mode==='Tips only'?r.tip:groups[mode].includes(r.type)))&&[r.type,r.text,r.tip].join(' ').toLowerCase().includes(query))
+ el('nav').innerHTML=matches.map(([name],j)=>`<button aria-pressed="${lane===j}" onclick="lane=${j};openRow=-1;draw();el('.scroll').scrollTop=0">${name}</button>`).join('')
+ el('#count').textContent=shown.length+' / 24 intervals · totals for visible rows'
+ const sum=(key,j)=>shown.reduce((v,r)=>v+r.teams[j][key],0)
+ el('.stats').innerHTML=['Last hits','Lane XP','Gold earned','HP lost','Mana spent'].map((title,k)=>`<div><small>${title}</small><b>${[0,1].map(j=>sum(['cs','xp','gold','hp','mana'][k],j)).join(' / ')}</b></div>`).join('')
+ el('thead').innerHTML=`<tr><th>Start</th>${names.map((n,j)=>`<th colspan="4" class="${j?'b':'a'}">${n}</th>`).join('')}<th>Gold</th><th>Key event</th></tr><tr><th>+30s</th>${'<th>Creeps</th><th>XP</th><th>HP</th><th>MP</th>'.repeat(2)}<th>R − D</th><th>Hover for details</th></tr>`
+ el('tbody').innerHTML=shown.map(r=>`<tr class="${r.i===openRow?'open':''}" onclick="openRow=openRow===${r.i}?-1:${r.i};draw()"><td><button aria-expanded="${r.i===openRow}">${r.i===openRow?'−':'+'} ${r.start}</button></td>
+ ${r.teams.map(t=>`<td>${chips(t)}</td><td>${t.xp}</td><td>${t.hp}</td><td>${t.mana}</td>`).join('')}
+ <td class="${r.diff>0?'a':r.diff<0?'b':''}">${signed(r.diff)}</td><td><b>${r.time}</b>　${sequence(r)} ${r.tip?'<span class="tip">◆</span>':''}</td></tr>
+ ${openRow===r.i?`<tr class="detail"><td colspan="11"><div><strong>${r.start} – ${r.end}</strong>　Running gold difference ${signed(r.balance)}</div>
+ ${r.teams.map(t=>`<div>${t.heroes.map((h,j)=>`<span><b>${h}</b>　${[...t.code].filter(c=>c===(j?'s':'c')).length} CS · ${j?t.share:t.xp-t.share} XP</span>`).join('')} Team +${t.gold} gold</div>`).join('')}
+ ${r.tip?'<div class="tip">Try instead　'+r.tip+'</div>':''}</td></tr>`:''}`).join('')||'<tr><td colspan="11">No matches. Change the event filter or search.</td></tr>'
+}
+draw()
+</script></html>

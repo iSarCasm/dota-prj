@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lane Journal • Decision review</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f8f5ed;color:#222920;font:16px/1.55 Georgia,serif;margin:0}
+main{width:min(1200px,93%);margin:24px auto 60px}
+header,nav,.row,.teams,.team{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-block:2px solid;padding:8px 0}
+small,time,header,.tag,button,footer{font:600 11px/1.55 system-ui;letter-spacing:1.2px;text-transform:uppercase}
+h1{font-size:clamp(36px,6vw,78px);line-height:1.05;margin:0;letter-spacing:-.055em;font-weight:500}
+i,.active,time{color:#aa3e21}
+nav{padding:25px 0 30px}
+button{cursor:pointer;text-align:left;border:0;color:inherit;background:none;padding:0}
+nav button{border:1px solid;padding:10px 15px}
+button:hover{background:#e9e4d7}
+.grid{display:grid;grid-template-columns:225px minmax(0,1fr) 300px;gap:30px}
+aside,article,section{border-top:3px solid;padding-top:14px}
+aside button{width:100%;border-bottom:1px solid #c9c6b9;padding:16px 8px}
+aside button.active{background:#eee8d9;border-left:3px solid;padding-left:12px}
+aside b{display:block;font:21px/1.2 Georgia;letter-spacing:-.4px;text-transform:none;margin:5px 0}
+h2{font-size:clamp(31px,3.5vw,52px);line-height:1.04;letter-spacing:-.04em;margin:19px 0}
+h3{font-size:24px;line-height:1.15;margin:10px 0}
+p{margin:6px 0 16px}
+.teams{border-bottom:1px solid #cac7ba;padding-bottom:12px}
+.team{gap:3px}
+img{width:52px;display:block}
+.tag{color:#aa3e21}
+.entry{display:grid;grid-template-columns:52px 1fr;border-bottom:1px solid #d7d2c6;padding:9px 0;font-size:15px}
+time{padding-top:3px}
+.choice{display:flex;gap:12px;align-items:center;font:17px Georgia;text-transform:none;letter-spacing:0;border:1px solid #aba99b;padding:11px;margin-top:8px;width:100%}
+.choice span{font:bold 12px system-ui;border:1px solid;padding:6px 9px}
+.choice[aria-pressed=true]{background:#254c41;color:white}
+.note{background:#e5ecdf;padding:18px;margin-top:15px;border-top:2px solid #254c41}
+.note p:last-child{margin:0}
+section p{font-size:16px}
+section hr{border:0;border-bottom:1px solid #cac7ba;margin:19px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;color:#254c41}
+.stats b{font:32px Georgia;display:block}
+footer{border-top:1px solid;padding:14px 0;margin-top:32px}
+@media(max-width:980px){.grid{grid-template-columns:1fr 280px}aside{grid-column:1/-1;display:flex;padding:0}aside>small{display:none}aside b{font-size:16px}}
+@media(max-width:690px){.grid{display:block}section,article{margin-top:20px}aside{overflow:auto}aside button{min-width:144px}nav button{padding:6px}header{font-size:9px}.teams{gap:2px}img{width:38px}.team{flex-wrap:wrap}.team small{display:none}}
+</style>
+<main>
+<header><span>Vol. 01 &nbsp; / &nbsp; Match 8115030926</span><span>00:00 – 12:00 &nbsp; • &nbsp; Mock replay</span></header>
+<nav><h1>The Lane <i>Journal</i></h1><button id="next">Next case →</button></nav>
+<div class="grid">
+<aside id="cases"></aside>
+<article id="story"></article>
+<section id="report"></section>
+</div>
+<footer>Analyst’s notebook &nbsp; / &nbsp; Gold and XP leads compare the original lane pairs or solo mids at 12:00. All scenarios are fictional.</footer>
+</main>
+<script>
+const cases=[
+{
+lane:'Top',title:'The costly pull',hero:'Rubick',teams:[['Axe','Rubick'],['Juggernaut','Crystal Maiden']],
+question:'Is this really a pull window?',
+intro:'You’re Rubick. Your wave is pushing, but Axe is still level two. The hard camp is open and Crystal Maiden has disappeared into the trees. You have fourteen seconds to decide.',
+clues:[
+['02:12','Rubick removes a Sentry from the hard camp. The 03:00 spawn is now available.'],
+['02:47','Juggernaut uses Blade Fury for the ranged creep. Axe loses 210 HP and eats his last Tango.'],
+['03:09','Axe’s courier passes the river with Boots and a Salve. His current HP is 318.'],
+['03:33','Two allied melee creeps survive. The next wave will meet just outside Dire tower range. Blade Fury is ready again.']],
+options:[['Pull the hard camp at 03:47.','A pull could restore equilibrium, but the walk leaves Axe exposed before the Salve arrives. Even a full deny is a poor exchange for a core death.'],['Stay in cast range and escort Axe back.','Hold Telekinesis for Maiden’s approach. If she commits first, lift her so Axe can retreat before Juggernaut closes the gap.'],['Walk behind the tower to intercept the courier.','That move needs both enemies showing and a healthy offlaner. Here, Maiden can root you out of sight of Axe.']],
+best:1,actual:0,
+result:'Rubick pulls. At 03:51, Maiden roots Axe and Juggernaut finishes him with Blade Fury. The Salve arrives four seconds after the kill. Rubick secures two neutrals, but the enemy duo shares a full wave uncontested.',
+lead:['Dire',860,670],
+why:'Juggernaut took 42 melee and 12 ranged creeps to Axe’s 31 and 8. Rubick’s six neutral kills softened the gold loss. Axe missed two waves of XP during his death and return.',
+rule:'Before pulling, check the enemy kill combo, your core’s HP and the courier’s arrival. Pull on the next wave if any one of those makes leaving unsafe.'
+},
+{
+lane:'Mid',title:'One rune, two waves',hero:'Puck',teams:[['Puck'],['Ember Spirit']],
+question:'How far do you chase a rune?',
+intro:'You’re Puck. Ember has stepped into the fog on the south side. Your Bottle is empty, your Orb is ready, and the river will spawn a power rune in six seconds.',
+clues:[
+['04:58','Lion dewards the south cliff. The north Observer still has 90 seconds left.'],
+['05:21','Puck spends 110 mana to secure the siege creep. Ember uses a Bottle charge after losing 184 HP.'],
+['05:42','Lion disappears from bottom. No allied support is close enough to contest the southern approach.'],
+['05:54','Four Dire creeps are walking into your tower. You have enough mana for one Orb.']],
+options:[['Orb south and Jaunt if the rune spawns there.','Once you Jaunt into fog, your escape and your wave clear are both unavailable. A rune spawn is no guarantee you can collect it.'],['Hold Orb and walk south.','This keeps an escape, but leaves the tower taking your last hits. Walking also puts you behind Ember in the race.'],['Orb through the wave toward the north rune.','You secure the wave and scout the covered approach. Jaunt only if the rune is north and the exit is safe.']],
+best:2,actual:0,
+result:'Puck Jaunts south for an Arcane Rune. Lion is waiting with Hex. Ember collects the rune and the kill at 06:08, then pushes a second wave into the tower before Puck returns.',
+lead:['Dire',540,480],
+why:'Ember collected 15 ranged creeps against Puck’s 10. The kill and tower losses explain most of the gap. Puck recovered some gold by farming a stacked camp at 09:10.',
+rule:'Spend mobility into vision. If both the enemy support and your opposing mid are missing, secure the reliable gold before contesting a blind rune.'
+},
+{
+lane:'Bottom',title:'The baited dive',hero:'Tidehunter',teams:[['Drow Ranger','Witch Doctor'],['Tidehunter','Lion']],
+question:'Do you follow Lion under tower?',
+intro:'You’re Tidehunter. Drow has 245 HP. Lion is about to reach her under the Radiant tier one. Your ultimate is available, but the next creep wave is still behind you.',
+clues:[
+['07:41','Witch Doctor places an Observer near the lane entrance and retreats into fog.'],
+['07:56','Lion kills Drow’s courier carrying a Wraith Band. Drow already has a charged Magic Wand.'],
+['08:05','Puck disappears after clearing mid. Lion spends 100 mana on Earth Spike and misses Witch Doctor.'],
+['08:14','Your last melee creep dies. Drow has nine Wand charges. Tidehunter has mana for Ravage or Gush, not both.']],
+options:[['Ping retreat and hold Ravage for the counterattack.','Step out of tower range. If Puck commits onto Lion, you can use Ravage to cover the withdrawal with your next wave arriving.'],['Gush Drow and chase with Lion.','Wand changes the kill threshold. Gush costs your only chance to interrupt the response from mid.'],['Ravage Drow immediately.','A solo ultimate may buy Lion time, but the tower and a hidden Witch Doctor can still turn this. Wait for the teleport or another target.']],
+best:0,actual:1,
+result:'Tidehunter uses Gush. Drow heals with Wand, Witch Doctor bounces Cask between the divers and Puck teleports in at 08:19. Drow gets both kills. Lion’s Earth Spike is still on cooldown.',
+lead:['Radiant',1110,830],
+why:'Drow added two kills and 11 uncontested creep kills by 09:42. Witch Doctor gained enough shared XP to reach level six before Lion. The next siege wave took the Dire tower.',
+rule:'Count instant healing as current HP. When a support is missing and a teleport can turn the dive, keep one spell available to disengage.'
+}]
+let current=0
+const byId=id=>document.getElementById(id)
+function render(){
+ const c=cases[current]
+ byId('cases').innerHTML='<small>Decision index</small>'+cases.map((e,i)=>`<button class="${i===current?'active':''}" onclick="openCase(${i})">0${i+1} / ${e.lane} · ${e.clues.at(-1)[0]}<b>${e.title}</b>${e.hero}</button>`).join('')
+ const portraits=team=>team.map(name=>`<img src="../../lanes/${name}.png" title="${name}" alt="${name}">`).join('')
+ byId('story').innerHTML=`<div class="teams"><div class="team"><small>Radiant</small>${portraits(c.teams[0])}</div><i>vs.</i><div class="team">${portraits(c.teams[1])}<small>Dire</small></div></div>
+ <h2>${c.question}</h2><p>${c.intro}</p><small class="tag">What you know</small>
+ ${c.clues.map(([time,event])=>`<div class="entry"><time>${time}</time><div>${event}</div></div>`).join('')}
+ <h3>Make the call</h3>
+ ${c.options.map(([label],i)=>`<button class="choice" aria-pressed="false" onclick="choose(${i})"><span>${'ABC'[i]}</span>${label}</button>`).join('')}
+ <div id="feedback" aria-live="polite"></div>`
+ byId('report').innerHTML=`<small class="tag">Replay notes / 0${current+1}</small><h3>What happened</h3><p>${c.result}</p><hr>
+ <small>${c.lane} lane · ${c.lead[0]} ahead at 12:00</small><div class="stats"><div><b>+${c.lead[1]}</b><small>Gold</small></div><div><b>+${c.lead[2]}</b><small>XP</small></div></div><p>${c.why}</p><hr>
+ <small class="tag">Coach’s pick · ${'ABC'[c.best]}</small><h3>${c.options[c.best][0]}</h3><p>${c.rule}</p>`
+}
+function choose(i){
+ const c=cases[current]
+ document.querySelectorAll('.choice').forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+ byId('feedback').innerHTML=`<div class="note"><small>${i===c.best?'Coach’s pick':i===c.actual?'Played in the replay':'Another line'}</small><p>${c.options[i][1]}</p></div>`
+ byId('feedback').scrollIntoView({block:'nearest'})
+}
+function openCase(i){current=i;render();window.scrollTo(0,0)}
+byId('next').onclick=()=>openCase((current+1)%cases.length)
+render()
+</script>
+</html>

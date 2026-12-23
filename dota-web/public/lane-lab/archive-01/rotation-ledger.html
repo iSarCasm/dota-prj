@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rotation ledger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#192b40;font:13px system-ui}main{max-width:1730px;margin:auto;padding:18px 2%}header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;letter-spacing:-1px}small,th,time,.stats{font:12px ui-monospace,monospace;color:#50627a}button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #cdd7df;padding:7px 11px;border-radius:5px}
+nav [aria-pressed=true],nav button:hover{background:#213b5b;color:white}section{display:grid;grid-template-columns:minmax(0,1fr) 354px;gap:12px;margin:12px 0}.scroll,aside{background:white;border:1px solid #ced8e0;border-radius:7px;overflow:auto;max-height:calc(100vh - 138px)}
+table{border-spacing:0;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid #dfe6ec;padding:6px}th{background:#e6ecf2}thead th{position:sticky;top:0;z-index:1}.board{min-width:775px;table-layout:fixed}.board th{padding:9px 8px}.board td{padding:0;border-left:1px solid #dfe6ec}.board th:first-child{width:64px}.board th strong{font:700 15px system-ui;color:#1e3046}.board th div{margin-bottom:4px}.board button{width:100%;border:0;border-radius:0;padding:6px 8px;text-align:left;display:block;line-height:1.5}.board button:hover,.focus button{background:#eef6fa}.board button.linked{background:#efeefe;color:#4437a1}.board button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #3e48bc;background:#e3e7ff}.stats{display:flex;justify-content:space-between;gap:3px;margin-top:2px;font-size:11px}.r{color:#00745e}.d{color:#ab3c27}.mark{color:#6755c2;font-weight:700}
+aside{padding:15px;align-self:start}h2{font-size:19px;margin:4px 0 9px}h3{font-size:12px;letter-spacing:.5px;text-transform:uppercase;margin:15px 0 6px}p{line-height:1.5;margin:5px 0}aside td,aside th{padding:5px 3px;text-align:right;font-size:12px}aside td:first-child,aside th:first-child{text-align:left}img{vertical-align:middle;width:30px;border-radius:3px;margin-right:5px}.note{margin-top:12px;border-left:3px solid #e3a633;background:#fff6df;padding:9px;line-height:1.5}.route{background:#efedff;color:#433aa2;padding:9px;margin-bottom:8px}.route button{padding:4px 10px;margin-right:5px}.route p{margin-top:0}.explain{font-size:12px;color:#536880}footer{line-height:1.6}
+@media(max-width:1100px){section{grid-template-columns:1fr}.scroll{max-height:55vh}aside{max-height:none}.board th:first-child{position:sticky;left:0}thead th:first-child{z-index:2}}
+</style>
+<main>
+<header><div><small>MOCK MATCH　 /　 00:00 – 12:00</small><h1>Rotation ledger</h1></div><nav></nav></header>
+<section><div class="scroll"><table class="board"><thead></thead><tbody></tbody></table></div><aside aria-live="polite"></aside></section>
+<footer><small><b class="r">Radiant</b> / <b class="d">Dire</b>　·　Each cell shows last hits, denies and XP in 30 seconds. Headers show 12-minute totals.　<span class="mark">↗ Linked rotation</span>　·　Select a cell to inspect.</small></footer>
+</main>
+<script>
+const names=['Top','Mid','Bottom']
+const teams=[['Axe','Rubick','Luna','Oracle'],['Lina',null,'Puck',null],['Slark','Lion','Mars','Mirana']]
+const log=[
+ ['Rubick blocks small camp','Lina wards north ramp','Mirana wards pull path'],
+ ['Oracle uses Tango','Puck trades Orb for two hits','Lion blocks hard camp'],
+ ['Axe cuts wave near tower','Lina receives Bottle','Slark uses Magic Stick'],
+ ['Rubick heads to river','Rubick wards Water Rune','Mirana stacks small camp'],
+ ['Oracle pulls small camp','Lina takes Water Rune','Mars denies ranged creep'],
+ ['Luna receives Boots','Puck receives Bottle','Lion dewards pull path'],
+ ['Axe uses Healing Salve','Puck denies ranged creep','Mirana pulls small camp'],
+ ['Oracle wards jungle stairs','Lina clears with Dragon Slave','Lion kills Mars’ courier'],
+ ['Rubick steals Water Rune','Puck leaves for north rune','Slark receives Power Treads'],
+ ['Puck ganks Axe · Axe dies','Lina pressures tower','Mars trades Spear for Stick'],
+ ['Axe returns via TP','Puck returns to mid','Lion stacks hard camp'],
+ ['Luna takes siege creep','Lina wards river','Mirana leaves via ramp'],
+ ['Oracle restores mana','Mirana helps Puck take Haste','Slark zones Mars alone'],
+ ['Rubick pulls hard camp','Puck runs bottom','Puck + Mirana kill Lion'],
+ ['Axe receives Vanguard','Lina takes solo wave','Lion teleports back'],
+ ['Oracle kills Axe’s courier','Puck returns via TP','Slark eats Tango'],
+ ['Rubick rotates to mid','Rubick secures Arcane Rune','Mars wards triangle'],
+ ['Luna farms behind tower','Lina and Rubick kill Puck','Mirana receives Arcane Boots'],
+ ['Rubick returns to top','Lina receives Boots of Travel','Lion pulls small camp'],
+ ['Luna clears stacked camp','Puck wards south ramp','Mars dewards hard camp'],
+ ['Axe holds siege wave','Puck takes Invisibility','Mirana rotates toward mid'],
+ ['Puck + Oracle gank Rubick','Mirana holds mid wave','Slark pressures tower'],
+ ['Axe drags wave behind tower','Puck returns from top','Mars receives Blink Dagger'],
+ ['Luna receives Yasha','Lina refills Bottle','Mars + Mirana kill Slark']
+]
+// Source, destination, route, decision, absent player, visitor.
+const moves={
+3:[0,1,'Rubick → north river · 01:43','Axe can absorb solo XP if he keeps the creeps close to his tower. Avoid pushing before Rubick leaves.','Rubick'],
+8:[1,0,'Puck → north river · 04:08','Even after losing the rune, Puck can still gank from fog. Axe should back up when Puck disappears.','Puck'],
+9:[1,0,'Puck → top · 04:38','Axe stayed past the river without vision. Give up one ranged creep and move under the tower until Puck shows.','Puck','Puck'],
+11:[2,1,'Mirana → south river · 05:46','Mars needs to pull the wave toward his tower before Mirana contests the rune.','Mirana'],
+12:[2,1,'Mirana → mid · 06:03','Lion should signal Mirana missing and ward the lower ramp before contesting the next wave.','Mirana','Mirana'],
+13:[1,2,'Puck → bottom · 06:36','Lion was still contesting the camp after Haste disappeared. Retreat through the trees as soon as Puck leaves mid.','Puck','Puck'],
+14:[1,2,'Puck stays bottom · 07:04','With Lion back under tower, Puck gains little by staying. Return mid before Lina collects a second free wave.','Puck','Puck'],
+16:[0,1,'Rubick → mid · 08:05','Puck has no uphill vision. Wait until Rubick shows before spending Orb on the wave.','Rubick','Rubick'],
+17:[0,1,'Rubick → mid tower · 08:36','Save Orb for an escape when a support is missing. Puck had no way out after Telekinesis.','Rubick','Rubick'],
+20:[2,1,'Mirana → mid · 10:18','Mars can keep the tower safe by clearing the siege creep first. Avoid chasing Slark.','Mirana'],
+21:[1,0,'Puck → top · 10:37 · Mirana covers mid','Rubick should play near Axe after the Invisibility rune. A Sentry on the approach buys time to retreat.','Puck','Puck']
+}
+const supplies={
+1:[0,'00:44 · Oracle uses Tango'],2:[1,'01:12 · Lina receives Bottle · Bottom 01:21 · Slark uses Magic Stick'],3:[2,'01:54 · Mirana uses Clarity'],4:[1,'02:03 · Lina bottles Water Rune'],5:[0,'02:36 · Luna receives Boots · Mid 02:53 · Puck receives Bottle'],6:[0,'03:16 · Axe uses Healing Salve'],7:[2,'03:51 · Mars loses a courier carrying Boots to Lion'],8:[2,'04:12 · Slark receives Power Treads'],9:[2,'04:42 · Slark uses Magic Stick'],10:[0,'05:18 · Axe receives Ring of Health'],11:[1,'05:38 · Lina places Observer'],12:[0,'06:07 · Oracle uses Mango'],13:[2,'06:41 · Mars uses Magic Wand'],14:[0,'07:13 · Axe receives Vanguard'],15:[0,'07:42 · Oracle kills Axe’s courier carrying Chainmail'],16:[1,'08:12 · Lina uses Magic Wand'],17:[2,'08:37 · Mirana receives Arcane Boots'],18:[1,'09:21 · Lina receives Boots of Travel'],19:[2,'09:32 · Mars places Sentry'],20:[1,'10:12 · Puck bottles Invisibility'],21:[0,'10:47 · Oracle uses Mango'],22:[2,'11:02 · Mars receives Blink Dagger'],23:[0,'11:38 · Luna receives Yasha']
+}
+const clock=i=>String(i>>1).padStart(2,'0')+(i%2?':30':':00')
+function record(i,l){
+ const move=moves[i], slots=[...teams[l]]
+ if(move?.[0]===l) slots[slots.indexOf(move[4])]=null
+ if(i===21&&l===2)slots[3]=null
+ if(i===21&&l===1)slots[2]='Mirana'
+ if(move?.[1]===l&&move[5])slots.push(move[5])
+ const players=slots.map((name,k)=>name&&({name,team:k===4?(name==='Rubick'?0:1):k>>1,m:0,r:0,s:0,n:0,d:0,xp:0,hp:35+(i*41+l*57+k*87)%215,mp:(i*3+l*5+k*2)%8*15}))
+ const sides=[0,1].map(t=>players.filter(p=>p&&p.team===t))
+ const event=log[i][l]
+ sides.forEach((side,t)=>{
+  if(!side.length)return
+  const foe=sides[1-t], seed=i*7+l*5+t*3
+  const deny=foe.length&&(seed%4===0||(event.includes('denies')&&foe.some(p=>event.startsWith(p.name))))?1:0
+  if(deny)foe[0].d++
+  const missed=foe.length&&seed%3===1?1:0
+  side[0].m=3-missed
+  side[0].r=1-deny
+  if([11,20].includes(i))side[0].s=1
+  if(side[1]&&seed%5===1){side[0].m--;side[1].m++}
+  if(/pulls|clears stacked/.test(event)){
+   const farmer=side.find(p=>event.startsWith(p.name))
+   if(farmer){farmer.n=2;farmer.xp+=70}
+  }
+  const xp=240-35*deny+88*side[0].s
+  side.forEach((p,j)=>p.xp+=Math.floor(xp/side.length)+(j<xp%side.length?1:0))
+ })
+ return sides
+}
+const rows=log.map((events,i)=>events.map((_,l)=>record(i,l)))
+const total=side=>side.reduce((a,p)=>[a[0]+p.m+p.r+p.s+p.n,a[1]+p.d,a[2]+p.xp],[0,0,0])
+const pair=(sides,key)=>sides.map((s,t)=>`<b class="${t?'d':'r'}">${total(s)[key]}</b>`).join('/')
+const stats=sides=>`<div class="stats"><span>LH ${pair(sides,0)}</span><span>DN ${pair(sides,1)}</span><span>XP ${pair(sides,2)}</span></div>`
+const totals=names.map((_,l)=>[0,1].map(t=>rows.flatMap(r=>r[l][t])))
+const $=s=>document.querySelector(s)
+$('thead').innerHTML='<tr><th>Start</th>'+names.map((n,l)=>`<th><div><strong>${n}</strong> · ${teams[l].filter(Boolean).join(' / ')}</div>${stats(totals[l])}</th>`).join('')+'</tr>'
+const filters={'All 24':()=>true,'Rotations':i=>moves[i],'Vision & pulls':i=>/ward|pull|block|stack/.test(log[i].join()),'Kills':i=>/kill|dies|gank/.test(log[i].join()),'Supplies':i=>supplies[i]}
+let current=3,lane=1,mode='All 24'
+function choose(i,l){
+ current=i;lane=l
+ const move=moves[i], event=log[i][l], sides=rows[i][l]
+ const players=sides.flat(), [a,b]=sides.map(total)
+ const [ra,di]=totals[l].map(total)
+ const missing=rows.filter(r=>!r[l][0].length||!r[l][1].length).length
+ const winner=a[2]>b[2]?'Radiant':'Dire'
+ const tip=move&&[move[0],move[1]].includes(l)?move[3]:/courier/.test(event)?'Route the next delivery behind the tower until the enemy support shows.':/pull|camp|stack/.test(event)?'Check the camp before leaving the wave. Keep the core in range for the ranged creep.':/ward/.test(event)?'Use this vision to check the next rotation before spending an escape spell.':b[1]+a[1]?'Reserve a spell for the ranged creep to prevent the deny.':'Clear the wave before rotating to avoid losing solo XP.'
+ $('tbody').innerHTML=log.map((events,j)=>!filters[mode](j)?'':`<tr class="${j===i?'focus':''}"><th>${clock(j)}</th>${events.map((text,k)=>{
+ const linked=moves[j]?.slice(0,2).includes(k)
+ return `<td><button aria-pressed="${i===j&&l===k}" onclick="choose(${j},${k})" class="${linked?'linked':''}">${linked?'<span class="mark">↗</span> ':''}${text}${stats(rows[j][k])}</button></td>`
+ }).join('')}</tr>`).join('')
+ $('aside').innerHTML=`<small>${clock(i)} – ${clock(i+1)}　 /　 ${names[l]}</small><h2>${event}</h2>
+ ${move?`<div class="route"><p>${move[2]}</p>${move.slice(0,2).map(k=>`<button onclick="choose(${i},${k})">${names[k]} · ${log[i][k]}</button>`).join(' ')}</div>`:''}
+ <b>${a[2]===b[2]?'Even XP':winner+' +'+Math.abs(a[2]-b[2])+' XP'}</b> · ${pair(sides,0)} last hits · ${pair(sides,1)} denies
+ <h3>Farm & trade losses</h3>
+ <table><tr><th>Hero</th><th>M</th><th>R</th><th>S</th><th>N</th><th>DN</th><th>XP</th><th>HP↓</th><th>MP↓</th></tr>
+ ${players.map(p=>`<tr><td class="${p.team?'d':'r'}"><img alt="" src="../../lanes/${p.name}.png">${p.name}</td>${[p.m,p.r,p.s,p.n,p.d,p.xp,p.hp,p.mp].map(v=>'<td>'+(v||'·')+'</td>').join('')}</tr>`).join('')}</table>
+ <p class="explain">Melee · ranged · siege · neutral · denies<br>XP from creeps only. HP lost and mana spent before regen.</p>
+ <h3>Delivery & usage · all lanes</h3><p>${supplies[i]?names[supplies[i][0]]+' · '+supplies[i][1]:'No delivery or use logged.'}</p>
+ <div class="note"><b>Coaching note</b><br>${tip}</div>
+ <h3>12-minute result · ${names[l]}</h3>${stats(totals[l])}
+ <p>${ra[2]>di[2]?'Radiant':'Dire'} +${Math.abs(ra[2]-di[2])} XP. ${missing?missing+' intervals with a team absent during rotations.':'Both sides stayed in XP range. Denies and neutral pulls made the difference.'}</p>`
+}
+function setMode(f){
+ mode=f
+ $('nav').innerHTML=Object.keys(filters).map(k=>`<button aria-pressed="${k===mode}" onclick="setMode('${k}')">${k}</button>`).join('')
+ const i=filters[f](current)?current:log.findIndex((_,j)=>filters[f](j))
+ choose(i,moves[i]?.[1]??lane)
+ $('.scroll').scrollTop=0
+}
+setMode(mode)
+</script>
+</html>

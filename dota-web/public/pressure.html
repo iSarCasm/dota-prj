@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First towers · Lane report</title>
+<style>
+*{box-sizing:border-box}
+body{background:#161813;color:#f5f4e8;margin:0;font:16px Arial,sans-serif}
+main{max-width:1140px;margin:auto;padding:4vw}
+header,footer,.vs,.score,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,footer,b,small,button{font:bold 12px monospace;text-transform:uppercase;letter-spacing:1.4px}
+header{padding-bottom:20px;border-bottom:1px solid #53554c}
+h1{font-size:clamp(48px,7vw,94px);letter-spacing:-.07em;line-height:.98;margin:40px 0}
+em{color:#d0fa62;font-style:normal}
+button{cursor:pointer;padding:10px;color:inherit;background:none;border:1px solid #65665e;border-radius:20px}
+button:hover,button[aria-pressed=true]{background:#d0fa62;color:#161813}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+article{background:#262921;padding:20px;border-radius:5px;border-top:4px solid var(--color)}
+.vs{margin:24px -20px 18px;gap:0;position:relative}
+.vs:after{content:'VS';position:absolute;left:50%;transform:translate(-50%) skew(-8deg);background:#171814;padding:6px;font:bold 12px monospace}
+img{width:50%;object-fit:cover;aspect-ratio:1.35}
+h2{font-size:clamp(26px,2.5vw,38px);letter-spacing:-1.3px;color:var(--color);margin:20px 0 8px}
+p{line-height:1.45;margin:0 0 24px;min-height:3em}
+.score{font:bold 14px monospace}
+.track{height:6px;background:#46483f;margin:9px 0 15px}
+.track div{height:100%}
+footer{margin-top:22px;color:#bdbcaf;flex-wrap:wrap}
+@media(max-width:780px){section{grid-template-columns:1fr}header{flex-wrap:wrap}p{min-height:0}img{aspect-ratio:2}}
+</style>
+<main>
+<header><span>01 / Tier one towers</span><nav aria-label="Snapshot"></nav></header>
+<h1></h1><section></section>
+<footer><span>Radiant left / Dire right</span><span>Tower HP remaining · Mock match</span></footer>
+</main>
+<script>
+const snapshots=[
+ ['04:00','All six towers','still standing.',[
+ [100,84,'Mars chips away','Mirana pulls the hard camp. Mars walks a double wave into Luna’s tower.'],
+ [94,100,'Quiet mid','Lina lands two hits while Zeus refills his Bottle.'],
+ [78,98,'Slark under siege','Hoodwink drives Undying out of lane. Centaur gets a free wave.']]],
+ ['08:00','Bottom is','about to fall.',[
+ [96,47,'Top opens up','Oracle leaves to help mid. Mars keeps the catapult alive for three extra shots.'],
+ [72,91,'Lina pushes','Zeus rotates bottom but arrives after Slark retreats.'],
+ [14,96,'One wave left','Slark heads for the jungle. Centaur tanks the tower for his creeps.']]],
+ ['12:00','Dire takes','two for one.',[
+ [88,0,'Radiant · 11:14','Mars and Mirana escort the second catapult after Luna leaves for the triangle.'],
+ [0,68,'Dire · 10:48','Hoodwink moves mid from bottom. Zeus backs off and Lina finishes the tower.'],
+ [0,96,'Dire · 08:32','Centaur takes first tower. Slark loses access to his safest farming route.']]]
+]
+function show(index){
+ const [time,headline,accent,lanes]=snapshots[index]
+ document.querySelector('nav').innerHTML=snapshots.map(([t],i)=>`<button aria-pressed="${index===i}" onclick="show(${i})">${t}</button>`).join('')
+ document.querySelector('h1').innerHTML=headline+' <em>'+accent+'</em>'
+ document.querySelector('section').innerHTML=lanes.map(([r,d,title,reason],i)=>{
+  const heroes=[['Mars + Mirana','Luna + Oracle'],['Zeus','Lina'],['Slark + Undying','Centaur Warrunner + Hoodwink']][i]
+  return `<article style="--color:${r>d?'#d0fa62':'#ff987d'}"><b>${['Top','Mid','Bottom'][i]} lane</b>
+  <div class="vs">${heroes.map(h=>`<img alt="${h}" title="${h}" src="lanes/${h.split(' + ')[0]}.png">`).join('')}</div>
+  <small>${heroes.map(h=>h.split(' + ')[0]).join(' / ')}</small>
+  <h2>${title}</h2><p>${reason}</p>
+  ${[r,d].map((hp,j)=>`<div class="score"><span>${j?'Dire':'Radiant'}</span>${hp?hp+'%':'Down'}</div><div class="track"><div style="width:${hp}%;background:${j?'#ff987d':'#d0fa62'}"></div></div>`).join('')}</article>`
+ }).join('')
+}
+show(2)
+</script></html>

@@ -1,0 +1,79 @@
+#legend,#legend>span,.wave-main,.farm,.values,.hero-line,.payout{display:flex;align-items:center}
+#legend{gap:15px;flex-wrap:wrap}
+#legend>span{gap:5px}
+#legend svg,.reward-grid svg{width:19px;vertical-align:middle}
+#event-hint{white-space:pre-line}
+#palettes:not([hidden]){gap:5px;margin-bottom:10px}
+#palettes a{padding:4px 8px;font-size:12px}
+nav{margin:6px 0 12px}
+nav a{padding:7px}
+table{min-width:1260px;table-layout:fixed}
+th:first-child{width:92px}
+th:nth-child(3){width:239px}
+th:nth-child(2){color:var(--r)}
+th:nth-child(4){color:var(--d)}
+tr[data-i]{height:148px}
+td.wave-side{padding:6px clamp(9px,1vw,20px)}
+.highlight,.coach{border-inline:1px solid var(--line)}
+.wave-main{gap:8px;justify-content:space-between;height:65px}
+.hero-line{height:32px;gap:8px;font-size:12px}
+.hero-line .portrait{margin:0;width:43px}
+.hero-line .farm{flex:1}
+.hero-line b{color:var(--soft);font-weight:500}
+.hero-line .money,.hero-line .exp{min-width:62px}
+.side-1 .wave-main,.side-1 .values,.side-1 .hero-line,.side-1 .hero-line .farm{flex-direction:row-reverse}
+.values{gap:10px;justify-content:space-between;font-size:12px}
+.farm{gap:7px}
+.unit{display:inline-grid;gap:5px;outline-offset:4px;justify-items:center;cursor:help}
+.unit:focus-visible,.unit:hover{outline:1px solid var(--accent);border-radius:5px}
+.token{display:grid;place-items:center;position:relative;width:36px;height:36px;background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:6px}
+.token svg{width:28px}
+.token b{position:absolute;font:700 10px/15px system-ui;bottom:-4px;right:-4px;width:15px;border-radius:50%;color:#d9eaff;background:#254d86}
+.result-s .token b{background:#125448;color:#b2f0cf}
+.result-d .token b,.result-m .token b{background:#994037;color:white;font-size:14px}
+.result-m .token b{background:#445063}
+.result-m svg,.result-d svg{opacity:.55}
+.payout{font:11px monospace;gap:5px}
+.shortfall,.result-m .payout,.result-d .payout{color:var(--d)}
+[data-mode=rewards] .wave-main,[data-mode=missed] .wave-main,[data-mode=xp] .wave-main{height:70px}
+[data-mode=rewards] .farm{gap:13px}
+[data-mode=rewards] .wave-main .farm{width:100%;justify-content:space-around}
+[data-mode=players] .hero-line{height:48px}
+[data-mode=players] .wave-main{height:38px;justify-content:center}
+[data-mode=players] .token{width:29px;height:29px}
+[data-mode=players] .token svg{width:23px}
+[data-mode=players] .farm{gap:5px}
+[data-mode=players] .hero-line .token b{display:none}
+.portion{height:6px;width:100%;background:var(--line);border-radius:4px;overflow:hidden}
+.portion span{display:block;height:100%;background:var(--accent)}
+.side-1 .portion{transform:scaleX(-1)}
+.sources{display:grid;grid-template-columns:auto 40px;gap:2px 5px;text-align:left;color:var(--soft)}
+.sources b{text-align:right;color:#ffda83}
+.expanded td{vertical-align:top;padding:8px 12px}
+.expanded{height:272px}
+.reward-grid{display:grid;grid-template-columns:1.3fr 1.1fr .55fr 1fr 1fr;align-items:center;text-align:right;gap:5px;font:12px/26px system-ui}
+.reward-grid span:nth-child(-n+2){text-align:left}
+.reward-grid svg{margin-right:5px}
+.reward-grid.heading,.reward-grid.other{color:var(--soft);font-weight:600;border-block:1px solid var(--line)}
+.coach-inner{white-space:normal;text-align:left;font:13px/1.5 system-ui;padding:8px}
+.coach-inner strong{color:var(--accent)}
+.coach-inner p{margin:8px 0 16px}
+@media(min-width:1500px){.token{width:41px;height:41px}.token svg{width:32px}}
+@media(max-width:1300px){main{padding-inline:1%}}
+.controls,.controls label{display:flex;align-items:center;gap:10px}
+.controls{flex-wrap:wrap}
+.controls label{font:12px system-ui;letter-spacing:0;color:var(--soft)}
+select{border:1px solid var(--line);color:var(--ink);background:var(--paper);border-radius:6px;padding:7px 10px;font:13px system-ui;cursor:pointer;text-transform:capitalize}
+.context{margin-top:10px;font:12px/1.6 monospace}
+.context span{display:block}
+.token b{right:-2px;bottom:-2px}
+.wave-main{padding-inline:3px}
+.values{padding-inline:2px}
+.result-m svg,.result-d svg{opacity:.72}
+#legend small{font-size:12px}
+[data-mode=players] .hero-line .token svg{width:24px}
+[data-mode=players] .hero-line .farm{gap:4px}
+@media(max-width:860px){.tools{gap:8px}#legend{gap:6px}.controls small{display:none}nav{gap:10px}.wave-main{height:65px}}
+[data-mode=overview] .wave-main:has(.values:empty){justify-content:center}
+[data-mode=overview] .wave-main .values:empty{display:none}
+[data-mode=players] .hero-line .farm{min-width:0}
