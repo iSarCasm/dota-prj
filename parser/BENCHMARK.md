@@ -14,7 +14,7 @@ cp parser/dota2 /tmp/dota-before
 ./parser/dota2 --benchmark --runs 5 --hero windrunner --baseline /tmp/dota-before dota-web/storage/replays/8915936762.dem
 ```
 
-Each mode gets one untimed warm-up and three measured runs by default. The order rotates each round. Each run starts a fresh process and writes reports to a temporary directory. The timer includes startup, replay decoding and output, and excludes roster discovery. Normal single-hero runs include the Power Treads debug dump. Ten-hero runs disable that dump.
+Each mode gets one untimed warm-up and three measured runs by default. The order rotates each round. Each run starts a fresh process and writes reports to a temporary directory. The timer includes startup, replay decoding and output. The ten-hero process also reads the replay footer to discover its heroes. Normal single-hero runs include the Power Treads debug dump. Ten-hero runs disable that dump.
 
 Compare median wall time for latency, total user and system CPU seconds for processor cost, and peak resident memory in MiB on Linux. The ratio compares the current ten-hero pass to the current single-hero pass. The optional baseline runs only the selected hero.
 

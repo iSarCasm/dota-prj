@@ -29,16 +29,20 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) != 5 {
-		log.Fatalf("usage: %s <match_id> <hero_name|--roster=JSON> <replay_path> <output_dir>", os.Args[0])
+	multi := len(os.Args) == 4
+	if !multi && (len(os.Args) != 5 || strings.HasPrefix(os.Args[2], "--")) {
+		log.Fatalf("usage: %s <match_id> [hero_name] <replay_path> <output_dir>", os.Args[0])
 	}
 	matchID := os.Args[1]
-	roster, multi, err := parseRoster(os.Args[2])
-	if err != nil {
-		log.Fatal(err)
+	replayPath, outputDir := os.Args[len(os.Args)-2], os.Args[len(os.Args)-1]
+	heroes := []string{os.Args[2]}
+	if multi {
+		var err error
+		heroes, err = replayHeroes(replayPath)
+		if err != nil {
+			log.Fatal(err)
+		}
 	}
-	replayPath := os.Args[3]
-	outputDir := os.Args[4]
 
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		log.Fatalf("mkdir output dir: %v", err)
@@ -97,7 +101,7 @@ func main() {
 	clock.RegisterCallbacks(p, ctx)
 	var casts []*abilities.Handler
 	var hits []*lasthits.Handler
-	for slot, name := range roster {
+	for _, name := range heroes {
 		player := *ctx // The player registry and clock are shared across perspectives.
 		player.HeroName = name
 		if multi {
@@ -115,7 +119,7 @@ func main() {
 				matchsummary.NewHandler(clock), pt.NewHandler(castLog, manaLog),
 			},
 		}
-		views[slot] = view
+		views[name] = view
 		for _, h := range view.handlers {
 			if err := h.Init(&player); err != nil {
 				log.Fatal(err)
@@ -134,41 +138,18 @@ func main() {
 
 	shared := clock.Output(ctx)
 	reports := make(map[string]map[string]any)
-	for slot, view := range views {
-		reports[slot] = view.output(shared)
+	for name, view := range views {
+		reports[name] = view.output(shared)
 	}
 	out := map[string]any{"perspectives": reports}
 	if !multi {
-		out = reports["0"]
+		out = reports[heroes[0]]
 	}
 	path, err := saveJsonOutput(out, matchID, outputDir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("Parse complete: match_id=%s -> %s", matchID, path)
-}
-
-func parseRoster(arg string) (map[string]string, bool, error) {
-	raw, multi := strings.CutPrefix(arg, "--roster=")
-	if !multi {
-		return map[string]string{"0": arg}, false, nil
-	}
-	var roster map[string]string
-	if err := json.Unmarshal([]byte(raw), &roster); err != nil {
-		return nil, true, err
-	}
-	if len(roster) == 0 || len(roster) > 10 {
-		return nil, true, fmt.Errorf("expected 1-10 players")
-	}
-	seen := map[string]bool{}
-	for _, name := range roster {
-		class := common.HeroNameToClass(name)
-		if class == "" || seen[class] {
-			return nil, true, fmt.Errorf("invalid or duplicate hero %q", name)
-		}
-		seen[class] = true
-	}
-	return roster, true, nil
 }
 
 type perspective struct {
