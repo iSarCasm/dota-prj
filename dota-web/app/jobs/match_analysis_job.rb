@@ -77,6 +77,7 @@ class MatchAnalysisJob < ApplicationJob
 
   private
 
+  # Map OpenDota slots to replay hero names, including anonymous players.
   def hero_roster(match_details)
     heroes = Rails.configuration.x.constants.heroes
     match_details.fetch("players").to_h do |player|
