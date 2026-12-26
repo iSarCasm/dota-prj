@@ -98,20 +98,16 @@ func main() {
 		log.Fatal(err)
 	}
 	clock.RegisterCallbacks(p, ctx)
-	var casts []*abilities.Handler
-	var hits []*lasthits.Handler
+	ctx.Callbacks = &common.CallbackGroups{}
 	for _, name := range heroes {
 		player := *ctx // The player registry and clock are shared across perspectives.
 		player.HeroName = name
 		manaLog := mana.NewHandler(0, 15, clock)
 		castLog := abilities.NewHandler(clock)
-		hitLog := lasthits.NewHandler(clock)
-		casts = append(casts, castLog)
-		hits = append(hits, hitLog)
 		view := &perspective{
 			ctx: &player,
 			handlers: []common.ReplayHandler{
-				manaLog, castLog, strategic_states.NewHandler(clock), hitLog,
+				manaLog, castLog, strategic_states.NewHandler(clock), lasthits.NewHandler(clock),
 				matchsummary.NewHandler(clock), pt.NewHandler(castLog, manaLog),
 			},
 		}
@@ -120,13 +116,10 @@ func main() {
 			if err := h.Init(&player); err != nil {
 				log.Fatal(err)
 			}
-			if h != castLog && h != hitLog {
-				h.RegisterCallbacks(p, &player)
-			}
+			h.RegisterCallbacks(p, &player)
 		}
 	}
-	abilities.RegisterPlayers(p, casts)
-	lasthits.RegisterPlayers(p, hits)
+	ctx.Callbacks.Register(p)
 
 	if err := p.Start(); err != nil && err != io.EOF {
 		log.Fatalf("parse error: %v", err)
