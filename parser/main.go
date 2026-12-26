@@ -23,6 +23,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--benchmark" {
+		if err := benchmark(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) != 5 {
 		log.Fatalf("usage: %s <match_id> <hero_name|--roster=JSON> <replay_path> <output_dir>", os.Args[0])
 	}
