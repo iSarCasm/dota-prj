@@ -25,7 +25,6 @@ type ParseContext struct {
 
 	// Config known before parse (for handlers that need it)
 	MatchID    string
-	OutputDir  string
 	HeroName   string
 	ReplayPath string
 }

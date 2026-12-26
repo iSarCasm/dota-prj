@@ -61,7 +61,6 @@ func main() {
 
 	ctx := &common.ParseContext{
 		MatchID:        matchID,
-		OutputDir:      outputDir,
 		TickInterval:   0.033333335,
 		ReplayPath:     replayPath,
 		PlayerIDToHero: make(map[uint32]common.HeroRef, 16),
@@ -104,9 +103,6 @@ func main() {
 	for _, name := range heroes {
 		player := *ctx // The player registry and clock are shared across perspectives.
 		player.HeroName = name
-		if multi {
-			player.OutputDir = "" // Disable the single-player PT debug dump.
-		}
 		manaLog := mana.NewHandler(0, 15, clock)
 		castLog := abilities.NewHandler(clock)
 		hitLog := lasthits.NewHandler(clock)
