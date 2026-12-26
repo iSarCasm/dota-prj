@@ -155,18 +155,29 @@ func (h *Handler) GetNextUniqueId() uint64 {
 
 // registers lasthits callbacks.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
+	common.RegisterShared(p, ctx, h, registerPlayers)
+}
+
+// registerPlayers shares entity reads and log lookups. Correlation candidates
+// stay per player because a kill for one hero can be a miss for another.
+func registerPlayers(p *manta.Parser, players []*Handler) {
+	clock := players[0].timeAndPausesHandler
+	byClass := map[string]*Handler{}
+	for _, h := range players {
+		byClass[h.heroClass] = h
+	}
 	p.Callbacks.OnCMsgDOTACombatLogEntry(func(m *dota.CMsgDOTACombatLogEntry) error {
-		if h.timeAndPausesHandler.IsGameEnded() {
+		if clock.IsGameEnded() {
 			return nil
 		}
-		return h.onCombatLogEntry(p, m)
+		return onCombatLogEntry(p, m, players, byClass)
 	})
 
 	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
-		if e == nil || h.timeAndPausesHandler.IsGameEnded() {
+		if e == nil || clock.IsGameEnded() {
 			return nil
 		}
-		return h.onCreepEntity(p, e, op)
+		return onCreepEntity(p, e, op, players)
 	})
 }
 
@@ -260,15 +271,19 @@ func (h *Handler) correlateLastTickDamages(tick uint32, gameTime float32) {
 
 }
 
-func (h *Handler) onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry) error {
+func onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry, players []*Handler, byClass map[string]*Handler) error {
 	tick := p.Tick
-	gameTime := h.timeAndPausesHandler.CurrentGameTime()
-
-	if tick != h.lastCombatLogTick {
-		h.correlateLastTickDamages(h.lastCombatLogTick, h.timeAndPausesHandler.LastTickGameTime())
-		h.lastCombatLogTick = tick
+	clock := players[0].timeAndPausesHandler
+	gameTime := clock.CurrentGameTime()
+	if tick != players[0].lastCombatLogTick {
+		for _, h := range players {
+			h.correlateLastTickDamages(h.lastCombatLogTick, clock.LastTickGameTime())
+			h.lastCombatLogTick = tick
+		}
 	}
-
+	if m.GetType() != dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE && m.GetType() != dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DEATH {
+		return nil
+	}
 	attackerNameIdx := m.GetAttackerName()
 	targetNameIdx := m.GetTargetName()
 	realAttackerName, okA := p.LookupStringByIndex("CombatLogNames", int32(attackerNameIdx))
@@ -283,7 +298,8 @@ func (h *Handler) onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEnt
 	switch m.GetType() {
 	case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE:
 		attackerClass := common.GetHeroClassName(realAttackerName)
-		if attackerClass != h.heroClass || m.GetIsAttackerIllusion() {
+		h := byClass[attackerClass]
+		if h == nil || m.GetIsAttackerIllusion() {
 			return nil
 		}
 
@@ -320,42 +336,44 @@ func (h *Handler) onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEnt
 		}
 
 		attackerClass := common.GetHeroClassName(realAttackerName)
-		weAreKiller := attackerClass == h.heroClass && !m.GetIsAttackerIllusion()
+		for _, h := range players {
+			weAreKiller := attackerClass == h.heroClass && !m.GetIsAttackerIllusion()
 
-		if weAreKiller {
-			h.pendingHeroKillLogs = append(h.pendingHeroKillLogs, pendingCLogCreepEvent{
-				creepName: realTargetName,
-				tick:      tick,
-				damage:    int32(m.GetValue()),
-				health:    m.GetHealth(),
-				gameTime:  gameTime,
-			})
-			h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
-				creepName: realTargetName,
-				tick:      tick,
-				gameTime:  gameTime,
-				health:    m.GetHealth(),
-				damage:    int32(m.GetValue()),
-			})
-			switch creepType {
-			case "lane":
-				if m.GetAttackerTeam() == m.GetTargetTeam() {
-					h.denies++
-					h.events = append(h.events, Event{Timestamp: gameTime, Type: "deny", CreepName: realTargetName})
-				} else {
-					h.lastHitsLane++
+			if weAreKiller {
+				h.pendingHeroKillLogs = append(h.pendingHeroKillLogs, pendingCLogCreepEvent{
+					creepName: realTargetName,
+					tick:      tick,
+					damage:    int32(m.GetValue()),
+					health:    m.GetHealth(),
+					gameTime:  gameTime,
+				})
+				h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
+					creepName: realTargetName,
+					tick:      tick,
+					gameTime:  gameTime,
+					health:    m.GetHealth(),
+					damage:    int32(m.GetValue()),
+				})
+				switch creepType {
+				case "lane":
+					if m.GetAttackerTeam() == m.GetTargetTeam() {
+						h.denies++
+						h.events = append(h.events, Event{Timestamp: gameTime, Type: "deny", CreepName: realTargetName})
+					} else {
+						h.lastHitsLane++
+						h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
+					}
+				case "jungle":
+					h.lastHitsJungle++
 					h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
 				}
-			case "jungle":
-				h.lastHitsJungle++
-				h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
+			} else {
+				h.pendingOtherKillLogs = append(h.pendingOtherKillLogs, pendingCLogCreepEvent{
+					creepName: realTargetName,
+					tick:      tick,
+					gameTime:  gameTime,
+				})
 			}
-		} else {
-			h.pendingOtherKillLogs = append(h.pendingOtherKillLogs, pendingCLogCreepEvent{
-				creepName: realTargetName,
-				tick:      tick,
-				gameTime:  gameTime,
-			})
 		}
 	}
 	return nil
@@ -373,8 +391,7 @@ func entityName(p *manta.Parser, e *manta.Entity) string {
 	return name
 }
 
-func (h *Handler) onCreepEntity(p *manta.Parser, e *manta.Entity, op manta.EntityOp) error {
-	entityName := entityName(p, e)
+func onCreepEntity(p *manta.Parser, e *manta.Entity, op manta.EntityOp, players []*Handler) error {
 	className := e.GetClassName()
 	if !creeps.IsLaneCreep(className) {
 		return nil
@@ -385,9 +402,12 @@ func (h *Handler) onCreepEntity(p *manta.Parser, e *manta.Entity, op manta.Entit
 	if !ok {
 		return nil
 	}
-	gameTime := h.timeAndPausesHandler.CurrentGameTime()
+	gameTime := players[0].timeAndPausesHandler.CurrentGameTime()
+	entityName := entityName(p, e)
 	creepKind := creeps.KindFromEntity(e)
-	h.onCreepHealthUpdate(e.GetIndex(), health, isMaxHealth, x, y, op, p.Tick, gameTime, entityName, className, creepKind)
+	for _, h := range players {
+		h.onCreepHealthUpdate(e.GetIndex(), health, isMaxHealth, x, y, op, p.Tick, gameTime, entityName, className, creepKind)
+	}
 	return nil
 }
 

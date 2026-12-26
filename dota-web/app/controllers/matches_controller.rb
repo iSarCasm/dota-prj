@@ -51,7 +51,7 @@ class MatchesController < ApplicationController
         )
       end
       format.html do
-        redirect_to match_path(match_id, playerid: params[:playerid]),
+        redirect_to match_path(match_id, playerid: params[:playerid], slot: params[:slot]),
                     notice: "Match analysis started for match #{match_id}."
       end
     end
@@ -77,12 +77,18 @@ class MatchesController < ApplicationController
 
     my_account_id32 = OpenDotaApi.steam64id_to_32id(steam64id: steam_id)
     players = Array(@match_details["players"])
-    @me = players.find { |p| p["account_id"].to_i == my_account_id32.to_i }
+    @hero_options = players.map do |player|
+      name = hero_for_id(player["hero_id"])&.dig("localized_name") || "Unknown"
+      [name, player["player_slot"]]
+    end
+    @selected_player = players.find { |p| p["player_slot"].to_s == params[:slot] } ||
+          players.find { |p| p["account_id"].to_i == my_account_id32.to_i } ||
+          players.first
 
     @radiant_players = players.select { |p| player_radiant?(p) }
     @dire_players = players.reject { |p| player_radiant?(p) }
 
-    hero = hero_for_id(@me&.dig("hero_id"))
+    hero = hero_for_id(@selected_player&.dig("hero_id"))
     @match_summary = {
       id: @match_details["match_id"] || params[:id].to_i,
       duration_seconds: @match_details["duration"],
@@ -99,17 +105,17 @@ class MatchesController < ApplicationController
       hero_img: hero&.dig("img")
     }
 
-    @me_summary =
-      if @me.present?
+    @player_summary =
+      if @selected_player.present?
         {
-          kda: format_kda(kills: @me["kills"], deaths: @me["deaths"], assists: @me["assists"]),
-          gpm: @me["gold_per_min"],
-          xpm: @me["xp_per_min"],
-          hero_damage: @me["hero_damage"],
-          tower_damage: @me["tower_damage"],
-          last_hits: @me["last_hits"],
-          denies: @me["denies"],
-          items: player_items(@me)
+          kda: format_kda(kills: @selected_player["kills"], deaths: @selected_player["deaths"], assists: @selected_player["assists"]),
+          gpm: @selected_player["gold_per_min"],
+          xpm: @selected_player["xp_per_min"],
+          hero_damage: @selected_player["hero_damage"],
+          tower_damage: @selected_player["tower_damage"],
+          last_hits: @selected_player["last_hits"],
+          denies: @selected_player["denies"],
+          items: player_items(@selected_player)
         }
       else
         {}

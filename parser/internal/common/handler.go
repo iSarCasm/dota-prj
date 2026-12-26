@@ -20,12 +20,12 @@ type Insight struct {
 // ParseContext holds shared state for replay parsing.
 // Fields like TickInterval and PlayerIDToHero are populated during parse.
 type ParseContext struct {
+	Callbacks      *CallbackGroups
 	TickInterval   float32
 	PlayerIDToHero map[uint32]HeroRef
 
 	// Config known before parse (for handlers that need it)
 	MatchID    string
-	OutputDir  string
 	HeroName   string
 	ReplayPath string
 }

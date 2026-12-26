@@ -2,13 +2,9 @@ package pt
 
 import (
 	"fmt"
-	"io"
 	"log"
-	"os"
-	"path/filepath"
 	"sort"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
 
@@ -63,7 +59,6 @@ type Handler struct {
 	emitted          map[string]bool // dedupe: key = "timestamp_hero"
 	heroPrev         *HeroSnapshot
 	heroCur          *HeroSnapshot
-	dumpOutput       io.Writer // optional: combat/entity dumps
 }
 
 // NewHandler creates a PT handler. abilitiesHandler and manaHandler may be nil; if set, PT can read ability usages and mana-at-time for insights.
@@ -77,19 +72,9 @@ func NewHandler(abilitiesHandler *abilities.Handler, manaHandler *mana.Handler) 
 	}
 }
 
-// Init sets up the handler. If outputDir is non-empty, creates dump files there.
+// Init selects the hero to track.
 func (h *Handler) Init(ctx *common.ParseContext) error {
 	h.heroClass = common.HeroNameToClass(ctx.HeroName)
-	if ctx.OutputDir != "" {
-		if err := os.MkdirAll(ctx.OutputDir, 0755); err != nil {
-			return err
-		}
-		f, err := os.Create(filepath.Join(ctx.OutputDir, "combined_dump.log"))
-		if err != nil {
-			return err
-		}
-		h.dumpOutput = f
-	}
 	return nil
 }
 
@@ -112,7 +97,9 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		attackerName := m.GetAttackerName()
 		realAttackerName, _ := p.LookupStringByIndex("CombatLogNames", int32(attackerName))
 
-		// Take a not that a PT was used
+		if common.GetHeroClassName(realAttackerName) != h.heroClass {
+			return nil
+		}
 		h.usages = append(h.usages, PTUsage{
 			Timestamp: timestamp - 10, // ~10 sec start screen offset
 			Hero:      realAttackerName,
@@ -144,12 +131,10 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 				ownerHero = hr.ClassName
 			}
 
-			if h.dumpOutput != nil {
-				spew.Fdump(h.dumpOutput, e.Map())
+			if ownerHero != h.heroClass {
+				return nil
 			}
-
 			for _, ptUsage := range h.usages {
-				heroClassName := common.GetHeroClassName(ptUsage.Hero)
 				toAttr, okToAttr := e.GetInt32("m_iStat")
 				assembledAt, okAssembledAt := e.GetFloat32("m_flAssembledTime")
 
@@ -158,10 +143,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 					attrString = statStrings[int(toAttr)]
 				}
 
-				// check that this PT belongs to a hero who used a PT
-				// check that this hero is the hero we are analyzing
-				// check that timestamps align
-				if heroClassName == ownerHero && ownerHero == h.heroClass && okAssembledAt && ptUsage.Timestamp >= assembledAt-0.01 {
+				if okAssembledAt && ptUsage.Timestamp >= assembledAt-0.01 {
 					emitKey := fmt.Sprintf("%.3f_%s", ptUsage.Timestamp, ownerHero)
 					if !h.emitted[emitKey] {
 						h.emitted[emitKey] = true
