@@ -155,12 +155,12 @@ func (h *Handler) GetNextUniqueId() uint64 {
 
 // registers lasthits callbacks.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
-	RegisterPlayers(p, []*Handler{h})
+	common.RegisterShared(p, ctx, h, registerPlayers)
 }
 
-// RegisterPlayers shares entity reads and log lookups. Correlation candidates
+// registerPlayers shares entity reads and log lookups. Correlation candidates
 // stay per player because a kill for one hero can be a miss for another.
-func RegisterPlayers(p *manta.Parser, players []*Handler) {
+func registerPlayers(p *manta.Parser, players []*Handler) {
 	clock := players[0].timeAndPausesHandler
 	byClass := map[string]*Handler{}
 	for _, h := range players {

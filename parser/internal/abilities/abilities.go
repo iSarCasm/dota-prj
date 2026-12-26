@@ -52,11 +52,11 @@ func (h *Handler) Init(ctx *common.ParseContext) error {
 // RegisterCallbacks registers ability/item usage callbacks.
 // Entity callback must run so abilityClassToMana is updated before combat log entries; replay order ensures we see entity state at or before each use.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
-	RegisterPlayers(p, []*Handler{h})
+	common.RegisterShared(p, ctx, h, registerPlayers)
 }
 
-// RegisterPlayers reads mana costs once and sends each cast to its caster.
-func RegisterPlayers(p *manta.Parser, players []*Handler) {
+// registerPlayers reads mana costs once and sends each cast to its caster.
+func registerPlayers(p *manta.Parser, players []*Handler) {
 	byClass := map[string]*Handler{}
 	costs := make(map[string]int32)
 	for _, player := range players {
