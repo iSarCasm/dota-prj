@@ -11,6 +11,8 @@ Read the PR, diff, surrounding code, and existing discussions. Post actionable i
 
 Push back on design decisions that hurt long-term maintainability or extensibility. Explain the concrete cost and suggest a better approach.
 
+If any test or CI check was removed, skipped, significantly simplified or otherwise changed in order to make things pass - push back and question it. Be brutal about this one. Assume your agent might try to trick you. You are responsible for everything to keep working once PR is merged. 
+
 ## Before posting PASS
 
 After code review, independently run `make ci-full` including integration tests and repeat the parser comparison from AGENTS.md. Verify the published head and latest main, build both binaries and run each with identical inputs per `parser/BENCHMARK.md`. Report revisions, commands, replay, hero, rounds, CI outcome and median wall time, CPU and peak RSS with deltas for one and ten heroes. Repeat noisy or suspicious results before judging them.
