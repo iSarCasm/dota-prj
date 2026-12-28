@@ -1,6 +1,6 @@
-.PHONY: ci ci-go ci-rails integration ci-full ci-security ci-rails-security ci-rubocop ci-rails-test brakeman gem-audit ci-go-lint ci-go-test
+.PHONY: ci ci-go ci-rails integration ci-full ci-security ci-rails-security ci-rubocop ci-semgrep ci-rails-test brakeman gem-audit ci-go-lint ci-go-test
 
-ci: ci-go ci-rails
+ci: ci-go ci-rails ci-semgrep
 
 ci-go: ci-go-test ci-go-lint
 
@@ -13,7 +13,10 @@ ci-go-test:
 	go test -short ./parser/...
 	go build ./parser/...
 
-ci-security: ci-rails-security
+ci-security: ci-rails-security ci-semgrep
+
+ci-semgrep:
+	semgrep scan --config p/default --metrics=off --error parser dota-web
 
 ci-rails-security:
 	$(MAKE) -k brakeman gem-audit
