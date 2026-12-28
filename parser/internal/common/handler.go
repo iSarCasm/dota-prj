@@ -6,6 +6,7 @@ import (
 	"github.com/dotabuff/manta"
 )
 
+// ErrInvalidHeroName indicates a hero that cannot be mapped to a replay class.
 var ErrInvalidHeroName = errors.New("invalid hero name")
 
 // Insight is a single insight for the final output (e.g. PT mistake or good play).

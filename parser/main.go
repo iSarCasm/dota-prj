@@ -1,6 +1,14 @@
 package main
 
 import (
+	"dota2/internal/abilities"
+	"dota2/internal/common"
+	"dota2/internal/lasthits"
+	"dota2/internal/mana"
+	"dota2/internal/matchsummary"
+	"dota2/internal/pt"
+	"dota2/internal/strategic_states"
+	"dota2/internal/timeandpauses"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,15 +19,6 @@ import (
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/abilities"
-	"dota2/internal/common"
-	"dota2/internal/lasthits"
-	"dota2/internal/mana"
-	"dota2/internal/matchsummary"
-	"dota2/internal/pt"
-	"dota2/internal/strategic_states"
-	"dota2/internal/timeandpauses"
 )
 
 func main() {
@@ -44,7 +43,7 @@ func main() {
 		}
 	}
 
-	if err := os.MkdirAll(outputDir, 0755); err != nil {
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		log.Fatalf("mkdir output dir: %v", err)
 	}
 
@@ -79,7 +78,7 @@ func main() {
 		return nil
 	})
 
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil {
 			return nil
 		}
@@ -134,7 +133,7 @@ func main() {
 	if !multi {
 		out = reports[heroes[0]]
 	}
-	path, err := saveJsonOutput(out, matchID, outputDir)
+	path, err := saveJSONOutput(out, matchID, outputDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -171,7 +170,7 @@ func (v *perspective) output(shared map[string]any) map[string]any {
 	return out
 }
 
-func saveJsonOutput(out map[string]interface{}, matchID string, outputDir string) (string, error) {
+func saveJSONOutput(out map[string]interface{}, matchID string, outputDir string) (string, error) {
 	jsonPath := filepath.Join(outputDir, matchID+"_output.json")
 	var outFile *os.File
 	outFile, err := os.Create(jsonPath)

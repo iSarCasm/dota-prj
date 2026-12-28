@@ -34,7 +34,7 @@ func TestReplayHeroes(t *testing.T) {
 		buf = binary.AppendUvarint(buf, uint64(cmd))
 		buf = binary.AppendUvarint(buf, 5000)
 		buf = binary.AppendUvarint(buf, uint64(len(data)))
-		if err := os.WriteFile(path, append(buf, data...), 0600); err != nil {
+		if err := os.WriteFile(path, append(buf, data...), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		heroes, err := replayHeroes(path)

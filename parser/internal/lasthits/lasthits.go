@@ -1,6 +1,11 @@
+// Package lasthits correlates creep damage and deaths to detect missed last hits.
 package lasthits
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/creeps"
+	"dota2/internal/slicesx"
+	"dota2/internal/timeandpauses"
 	_ "embed"
 	"errors"
 	"log"
@@ -9,11 +14,6 @@ import (
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/common"
-	"dota2/internal/creeps"
-	"dota2/internal/slicesx"
-	"dota2/internal/timeandpauses"
 )
 
 //go:embed lasthit_inflictors.txt
@@ -79,12 +79,12 @@ type Handler struct {
 	pendingHeroDamageLogs        []pendingCLogCreepEvent
 	pendingOtherKillLogs         []pendingCLogCreepEvent
 	pendingHeroKillLogs          []pendingCLogCreepEvent // combat-log DEATH where our hero was killer
-	pendingHealthReducedCreepIds []int32
+	pendingHealthReducedCreepIDs []int32
 	pendingDeadCreeps            []int32
 	creepsMatchedThisTick        []int32 // used to remove creeps from match pool if they were matched EXACTLY for some other cLog
 	creepTracks                  map[int32]*creepTrack
 	conflictGroups               map[uint64]*conflictGroup // keyed by pending damage id
-	nextUniqueId                 uint64
+	nextUniqueID                 uint64
 	timeAndPausesHandler         *timeandpauses.Handler
 	lasthitInflictorList         []string
 }
@@ -97,7 +97,7 @@ func NewHandler(timeAndPausesHandler *timeandpauses.Handler) *Handler {
 		pendingHeroDamageLogs:        make([]pendingCLogCreepEvent, 0, 64),
 		pendingOtherKillLogs:         make([]pendingCLogCreepEvent, 0, 64),
 		pendingHeroKillLogs:          make([]pendingCLogCreepEvent, 0, 64),
-		pendingHealthReducedCreepIds: make([]int32, 0, 64),
+		pendingHealthReducedCreepIDs: make([]int32, 0, 64),
 		pendingDeadCreeps:            make([]int32, 0, 64),
 		creepTracks:                  make(map[int32]*creepTrack, 256),
 		conflictGroups:               make(map[uint64]*conflictGroup, 32),
@@ -148,12 +148,12 @@ func (h *Handler) Init(ctx *common.ParseContext) error {
 	return nil
 }
 
-func (h *Handler) GetNextUniqueId() uint64 {
-	h.nextUniqueId++
-	return h.nextUniqueId
+func (h *Handler) allocateID() uint64 {
+	h.nextUniqueID++
+	return h.nextUniqueID
 }
 
-// registers lasthits callbacks.
+// RegisterCallbacks shares combat log lookups across players.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 	common.RegisterShared(p, ctx, h, registerPlayers)
 }
@@ -182,7 +182,7 @@ func registerPlayers(p *manta.Parser, players []*Handler) {
 }
 
 // Output returns the handler's contribution to the final JSON.
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	return map[string]interface{}{
 		"last_hits": map[string]interface{}{
 			"lane":                   h.lastHitsLane,
@@ -203,7 +203,7 @@ func (h *Handler) correlateDamagesBy(removeCreepsFromMatchPool bool, correlate f
 			continue
 		}
 
-		for _, v := range h.pendingHealthReducedCreepIds {
+		for _, v := range h.pendingHealthReducedCreepIDs {
 			creep := h.creepTracks[v]
 			if correlate(*pd, creep) && !slices.Contains(h.creepsMatchedThisTick, v) {
 				pd.candidates = slicesx.AppendIfMissing(pd.candidates, v)
@@ -256,7 +256,7 @@ func (h *Handler) correlateLastTickDamages(tick uint32, gameTime float32) {
 
 	// Tick cleanup
 	// Clean up temp tick arrays
-	h.pendingHealthReducedCreepIds = make([]int32, 0, 64)
+	h.pendingHealthReducedCreepIDs = make([]int32, 0, 64)
 	h.pendingDeadCreeps = make([]int32, 0, 64)
 	h.pendingHeroDamageLogs = make([]pendingCLogCreepEvent, 0, 64)
 	h.pendingOtherKillLogs = make([]pendingCLogCreepEvent, 0, 64)
@@ -268,7 +268,6 @@ func (h *Handler) correlateLastTickDamages(tick uint32, gameTime float32) {
 		creep.prevHealth = creep.currentHealth
 		creep.hasPrevHealth = true
 	}
-
 }
 
 func onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry, players []*Handler, byClass map[string]*Handler) error {
@@ -315,7 +314,7 @@ func onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry, players [
 		}
 
 		h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
-			id:        h.GetNextUniqueId(),
+			id:        h.allocateID(),
 			creepName: realTargetName,
 			tick:      tick,
 			gameTime:  gameTime,
@@ -411,11 +410,11 @@ func onCreepEntity(p *manta.Parser, e *manta.Entity, op manta.EntityOp, players 
 	return nil
 }
 
-func (h *Handler) onCreepHealthUpdate(entityId int32, health int32, isMaxHealth bool, x float32, y float32, op manta.EntityOp, tick uint32, gameTime float32, entityName string, className string, creepKind string) {
-	track := h.creepTracks[entityId]
+func (h *Handler) onCreepHealthUpdate(entityID int32, health int32, isMaxHealth bool, x float32, y float32, op manta.EntityOp, tick uint32, gameTime float32, entityName string, className string, creepKind string) {
+	track := h.creepTracks[entityID]
 	if track == nil {
 		track = &creepTrack{}
-		h.creepTracks[entityId] = track
+		h.creepTracks[entityID] = track
 		// Sometimes we see entity for the first time in some random positions along the lanes
 		if isMaxHealth {
 			track.lane = creeps.GetCreepLaneFromSpawnLocation(x, y)
@@ -444,16 +443,16 @@ func (h *Handler) onCreepHealthUpdate(entityId int32, health int32, isMaxHealth 
 	// if (tick >= 14377 && tick <= 14380) && track.prevHealth != 550 && track.prevHealth != 300 && track.side == "bad" && track.lane == "top" {
 	// 	log.Printf("game time %f (m = %f, s = %f)", gameTime, math.Floor(float64(gameTime/60)), gameTime-float32(60*math.Floor(float64(gameTime/60))))
 	// 	// {id:33 creepName:npc_dota_creep_badguys_ranged tick:14377 gameTime:240.93335 health:16 damage:73 candidates:[] closed:false entityMatched:false}
-	// 	log.Printf("tick %d entityId %d creepTrack: %+v", tick, entityId, track)
+	// 	log.Printf("tick %d entityID %d creepTrack: %+v", tick, entityID, track)
 	// 	log.Printf("health=%d prevHealth=%d", health, track.prevHealth)
 	// }
 
 	if healthReduced {
-		h.pendingHealthReducedCreepIds = slicesx.AppendIfMissing(h.pendingHealthReducedCreepIds, entityId)
+		h.pendingHealthReducedCreepIDs = slicesx.AppendIfMissing(h.pendingHealthReducedCreepIDs, entityID)
 	}
 
 	if justDied || op.Flag(manta.EntityOpDeleted) || op.Flag(manta.EntityOpDeletedLeft) {
-		h.pendingDeadCreeps = slicesx.AppendIfMissing(h.pendingDeadCreeps, entityId)
+		h.pendingDeadCreeps = slicesx.AppendIfMissing(h.pendingDeadCreeps, entityID)
 	}
 }
 
@@ -647,27 +646,27 @@ func (h *Handler) finalizePendingBatch(batch []*pendingCLogCreepEvent) {
 	h.conflictGroups[groupID] = &conflictGroup{
 		remainingCombatLogsCount: len(batch), // this will be >1 if there are multiple identical combat logs on same tick
 	}
-	for _, entityId := range candidates {
-		h.bindConflictCandidate(entityId, groupID, primary.creepName, primary.tick)
+	for _, entityID := range candidates {
+		h.bindConflictCandidate(entityID, groupID, primary.creepName, primary.tick)
 	}
 }
 
-func (h *Handler) bindUniqueCandidate(entityId int32, creepName string, damageTick uint32) {
-	h.bindConflictCandidate(entityId, 0, creepName, damageTick)
+func (h *Handler) bindUniqueCandidate(entityID int32, creepName string, damageTick uint32) {
+	h.bindConflictCandidate(entityID, 0, creepName, damageTick)
 }
 
-func (h *Handler) bindConflictCandidate(entityId int32, groupID uint64, creepName string, damageTick uint32) {
-	track := h.creepTracks[entityId]
+func (h *Handler) bindConflictCandidate(entityID int32, groupID uint64, creepName string, damageTick uint32) {
+	track := h.creepTracks[entityID]
 	if track == nil {
 		track = &creepTrack{}
-		h.creepTracks[entityId] = track
+		h.creepTracks[entityID] = track
 	}
 	track.combatLogCreepname = creepName
 	track.heroDamagedTick = damageTick
 	track.conflictGroupID = groupID
 }
 
-func (h *Handler) correlateHeroDamage(entityId int32, track *creepTrack, health int32, entityTick uint32) {
+func (h *Handler) correlateHeroDamage(entityID int32, track *creepTrack, health int32, entityTick uint32) {
 	for i := range h.pendingHeroDamageLogs {
 		pd := &h.pendingHeroDamageLogs[i]
 		if pd.closed {
@@ -675,7 +674,7 @@ func (h *Handler) correlateHeroDamage(entityId int32, track *creepTrack, health 
 		}
 
 		if heroDamageCorrelates(*pd, track.prevHealth, health, entityTick) {
-			pd.candidates = slicesx.AppendIfMissing(pd.candidates, entityId)
+			pd.candidates = slicesx.AppendIfMissing(pd.candidates, entityID)
 		}
 	}
 }

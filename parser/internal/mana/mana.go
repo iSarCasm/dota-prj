@@ -1,16 +1,17 @@
+// Package mana tracks hero mana over time.
 package mana
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/timeandpauses"
 	"errors"
 	"log"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/common"
-	"dota2/internal/timeandpauses"
 )
 
-type ManaSnapshot struct {
+// Snapshot captures mana and capacity at a replay tick.
+type Snapshot struct {
 	TickTime    float32
 	GameTime    float32
 	Mana        float32
@@ -23,7 +24,7 @@ type Handler struct {
 	manaTickInterval       int
 	manaTickIntervalOutput int
 	heroClass              string
-	snapshots              []*ManaSnapshot
+	snapshots              []*Snapshot
 	timeAndPausesHandler   *timeandpauses.Handler
 }
 
@@ -32,7 +33,7 @@ func NewHandler(tickInterval int, tickIntervalOutput int, timeAndPausesHandler *
 	return &Handler{
 		manaTickInterval:       tickInterval,
 		manaTickIntervalOutput: tickIntervalOutput,
-		snapshots:              make([]*ManaSnapshot, 0, 1024),
+		snapshots:              make([]*Snapshot, 0, 1024),
 		timeAndPausesHandler:   timeAndPausesHandler,
 	}
 }
@@ -50,8 +51,8 @@ func (h *Handler) Init(ctx *common.ParseContext) error {
 }
 
 // RegisterCallbacks registers mana-specific callbacks.
-func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+func (h *Handler) RegisterCallbacks(p *manta.Parser, _ *common.ParseContext) {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil {
 			return nil
 		}
@@ -81,7 +82,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 			return nil
 		}
 
-		h.snapshots = append(h.snapshots, &ManaSnapshot{
+		h.snapshots = append(h.snapshots, &Snapshot{
 			TickTime:    tickTime,
 			GameTime:    gameTime,
 			Mana:        mana,
@@ -90,12 +91,11 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		})
 		return nil
 	})
-
 }
 
 // ManaAtTime returns mana and max mana at the last snapshot with Time <= t (for use by other handlers, e.g. PT insights). ok is false if no such snapshot.
 func (h *Handler) ManaAtTime(t float32) (mana, maxMana float32, ok bool) {
-	var best *ManaSnapshot
+	var best *Snapshot
 	for _, s := range h.snapshots {
 		if s.GameTime <= t {
 			best = s
@@ -110,7 +110,7 @@ func (h *Handler) ManaAtTime(t float32) (mana, maxMana float32, ok bool) {
 }
 
 // Output returns the handler's contribution to the final JSON (key "mana").
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	if h.manaTickIntervalOutput == 0 {
 		return nil
 	}

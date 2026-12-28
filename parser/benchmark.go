@@ -1,3 +1,4 @@
+// Command dota2 parses and benchmarks Dota 2 replays.
 package main
 
 import (

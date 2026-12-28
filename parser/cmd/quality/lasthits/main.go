@@ -8,6 +8,9 @@
 package main
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/lasthits"
+	"dota2/internal/timeandpauses"
 	"flag"
 	"fmt"
 	"io"
@@ -19,10 +22,6 @@ import (
 	"time"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/common"
-	"dota2/internal/lasthits"
-	"dota2/internal/timeandpauses"
 )
 
 func main() {
@@ -135,7 +134,7 @@ func parseFilterClock(s string) (float32, error) {
 		if len(parts) != 2 {
 			return 0, fmt.Errorf("want M:SS, got %q", s)
 		}
-		min, err := strconv.Atoi(parts[0])
+		minutes, err := strconv.Atoi(parts[0])
 		if err != nil {
 			return 0, fmt.Errorf("minutes: %w", err)
 		}
@@ -143,7 +142,7 @@ func parseFilterClock(s string) (float32, error) {
 		if err != nil {
 			return 0, fmt.Errorf("seconds: %w", err)
 		}
-		return float32(min)*60 + float32(sec), nil
+		return float32(minutes)*60 + float32(sec), nil
 	}
 	sec, err := strconv.ParseFloat(s, 32)
 	if err != nil {

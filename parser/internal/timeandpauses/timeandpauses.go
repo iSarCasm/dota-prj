@@ -1,21 +1,24 @@
+// Package timeandpauses converts replay ticks to pause-adjusted game time.
 package timeandpauses
 
 import (
+	"dota2/internal/common"
 	"log"
 	"math"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/common"
 )
 
+// Replay timing defaults for a 30 Hz server.
 const (
 	TickRate     = float32(30)
 	TickDuration = 1 / TickRate
 )
 
-const preGameOffsetSeconds = float32(90)
-const gameStartEpsilon = float32(0.05)
+const (
+	preGameOffsetSeconds = float32(90)
+	gameStartEpsilon     = float32(0.05)
+)
 
 // Interval is a single replay pause range [start, end].
 type Interval struct {
@@ -46,6 +49,7 @@ func NewHandler() *Handler {
 	return NewHandlerWithStopTime(0)
 }
 
+// NewHandlerWithStopTime stops replay parsing after the specified game time.
 func NewHandlerWithStopTime(stopReplayAtTime float32) *Handler {
 	return &Handler{
 		stopReplayAtTime: stopReplayAtTime,
@@ -54,6 +58,7 @@ func NewHandlerWithStopTime(stopReplayAtTime float32) *Handler {
 	}
 }
 
+// Init initializes the game clock.
 func (h *Handler) Init(ctx *common.ParseContext) error {
 	if ctx.TickInterval > 0 {
 		h.tickInterval = ctx.TickInterval
@@ -71,22 +76,27 @@ func (h *Handler) Intervals() []Interval {
 	return h.intervals
 }
 
+// CurrentTickTime returns elapsed replay seconds including pauses.
 func (h *Handler) CurrentTickTime() float32 {
 	return h.currentTickTime
 }
 
+// PreGameStartTime returns the pregame timestamp from game rules.
 func (h *Handler) PreGameStartTime() float32 {
 	return h.preGameStart
 }
 
+// GameStartTime returns the expected start based on the pregame offset.
 func (h *Handler) GameStartTime() float32 {
 	return h.preGameStart + preGameOffsetSeconds
 }
 
+// GameEndTime returns the recorded game end timestamp.
 func (h *Handler) GameEndTime() float32 {
 	return h.gameEndTime
 }
 
+// IsGameEnded reports whether the game end timestamp has been observed.
 func (h *Handler) IsGameEnded() bool {
 	return h.isGameEnded
 }
@@ -97,26 +107,30 @@ func (h *Handler) IsGameplayStarted() bool {
 	return h.isGameplayStarted
 }
 
+// PauseTimeSoFar returns the total duration of completed pauses.
 func (h *Handler) PauseTimeSoFar() float32 {
 	return h.totalPauseTime
 }
 
-// Returns time where 0 is when creeps start to go, so this time can be in the negative when the match begins
+// CurrentGameTime returns pause-adjusted seconds relative to creep spawn.
 func (h *Handler) CurrentGameTime() float32 {
 	// CurrentTickTime is tickTime when we set the preGameStartTick. The preGameStartTime can be 165 but the tickTime will be 121 at that time
 	// this is why we cant use the preGameStartTime directly, we use the preGameStartTick to calculate the game time
 	return h.CurrentTickTime() - h.tickInterval*float32(h.preGameStartTick) - preGameOffsetSeconds - h.PauseTimeSoFar()
 }
 
+// LastTickGameTime returns game time one tick before the current tick.
 func (h *Handler) LastTickGameTime() float32 {
 	return h.CurrentGameTime() - TickDuration
 }
 
+// PauseDurationAtTick returns pause time accumulated by tick.
 func (h *Handler) PauseDurationAtTick(tick uint32) float32 {
 	tickTime := h.tickInterval * float32(tick)
 	return h.pauseDurationAtTime(tickTime)
 }
 
+// GameTimeAtTick returns seconds since pregame excluding pauses.
 func (h *Handler) GameTimeAtTick(tick uint32) float32 {
 	tickTime := h.tickInterval * float32(tick)
 	return tickTime - h.preGameStart - h.pauseDurationAtTime(tickTime)
@@ -140,8 +154,9 @@ func (h *Handler) pauseDurationAtTime(t float32) float32 {
 	return total
 }
 
+// RegisterCallbacks tracks entity updates for the game clock.
 func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil || e.GetClassName() != "CDOTAGamerulesProxy" {
 			return nil
 		}
@@ -253,7 +268,8 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 	})
 }
 
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+// Output returns the game clock for the replay report.
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	intervals := make([]Interval, len(h.intervals))
 	copy(intervals, h.intervals)
 

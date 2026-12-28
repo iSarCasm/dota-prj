@@ -7,12 +7,13 @@ import (
 	"github.com/dotabuff/manta"
 )
 
+// HeroRef identifies a hero entity in the player registry.
 type HeroRef struct {
 	ClassName string
 	EntityIdx uint32
 }
 
-// converts npc_dota_hero_* string to CDOTA_Unit_Hero_* class name.
+// GetHeroClassName converts npc_dota_hero_* string to CDOTA_Unit_Hero_* class name.
 // npc_dota_hero_phantom_assassin -> CDOTA_Unit_Hero_PhantomAssassin
 func GetHeroClassName(npc string) string {
 	const prefix = "npc_dota_hero_"
@@ -68,7 +69,7 @@ func HeroNameToClass(heroName string) string {
 	return GetHeroClassName("npc_dota_hero_" + token)
 }
 
-// entityClassToCombatLogName converts an entity class name to the combat-log style name
+// EntityClassToCombatLogName converts an entity class name to the combat-log style name
 // so we can key mana cost by the same string the combat log uses.
 // e.g. CDOTA_Ability_StormSpirit_StaticRemnant -> storm_spirit_static_remnant, CDOTA_Item_PowerTreads -> item_power_treads.
 func EntityClassToCombatLogName(className string) string {

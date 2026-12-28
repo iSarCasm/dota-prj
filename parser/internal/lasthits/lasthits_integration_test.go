@@ -1,6 +1,8 @@
 package lasthits
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/timeandpauses"
 	"io"
 	"log"
 	"os"
@@ -8,9 +10,6 @@ import (
 	"testing"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/common"
-	"dota2/internal/timeandpauses"
 )
 
 // parseReplay runs p.Start(), discarding standard log output unless DOTA_TEST_VERBOSE=1.
@@ -191,6 +190,6 @@ func TestReplay8941961575_JuggMissedMeleeAOE_22_09(t *testing.T) {
 	}
 }
 
-func toTimestamp(min int, sec int) float32 {
-	return float32(min*60 + sec)
+func toTimestamp(minutes int, sec int) float32 {
+	return float32(minutes*60 + sec)
 }

@@ -1,17 +1,19 @@
 package main
 
-func gameClock(min, sec int) float32 {
-	return float32(min*60 + sec)
+func gameClock(minutes, sec int) float32 {
+	return float32(minutes*60 + sec)
 }
 
-const bm = "badguys_melee"
-const br = "badguys_ranged"
-const bs = "badguys_siege"
-const bf = "badguys_flagbearer"
-const gm = "goodguys_melee"
-const gr = "goodguys_ranged"
-const gs = "goodguys_siege"
-const gf = "goodguys_flagbearer"
+const (
+	bm = "badguys_melee"
+	br = "badguys_ranged"
+	bs = "badguys_siege"
+	bf = "badguys_flagbearer"
+	gm = "goodguys_melee"
+	gr = "goodguys_ranged"
+	gs = "goodguys_siege"
+	gf = "goodguys_flagbearer"
+)
 
 var (
 	replay8915936762 = &Replay{ID: "8915936762", SkillLevel: SkillDivine}

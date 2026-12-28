@@ -7,8 +7,10 @@ import (
 	"github.com/dotabuff/manta"
 )
 
-type firstHandler struct{ ReplayHandler }
-type secondHandler struct{ ReplayHandler }
+type (
+	firstHandler  struct{ ReplayHandler }
+	secondHandler struct{ ReplayHandler }
+)
 
 func TestSharedCallbacks(t *testing.T) {
 	ctx := ParseContext{Callbacks: &CallbackGroups{}}
@@ -22,7 +24,7 @@ func TestSharedCallbacks(t *testing.T) {
 		calls = append(calls, "first")
 	}
 	RegisterShared(nil, &ctx, a, register)
-	RegisterShared(nil, &ctx, &secondHandler{}, func(_ *manta.Parser, players []*secondHandler) {
+	RegisterShared(nil, &ctx, &secondHandler{}, func(_ *manta.Parser, _ []*secondHandler) {
 		calls = append(calls, "second")
 	})
 	RegisterShared(nil, &other, b, register)
