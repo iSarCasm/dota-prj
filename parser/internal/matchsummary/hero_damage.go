@@ -7,9 +7,9 @@ import (
 
 // HeroDamage is hero-vs-hero damage dealt by the analyzed hero (combat-log reconstruction).
 type HeroDamage struct {
-	Total   uint32            `json:"total"`
-	ByType  map[string]uint32 `json:"by_type"`
-	Matrix  *InflictorMatrix  `json:"matrix,omitempty"`
+	Total  uint32            `json:"total"`
+	ByType map[string]uint32 `json:"by_type"`
+	Matrix *InflictorMatrix  `json:"matrix,omitempty"`
 }
 
 func newHeroDamage() HeroDamage {

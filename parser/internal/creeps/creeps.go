@@ -73,10 +73,10 @@ const (
 )
 
 const (
-	MagicalResistanceMelee       float32 = 0
-	MagicalResistanceRanged      float32 = 0
-	MagicalResistanceFlagbearer  float32 = 40
-	MagicalResistanceSiege       float32 = 80
+	MagicalResistanceMelee      float32 = 0
+	MagicalResistanceRanged     float32 = 0
+	MagicalResistanceFlagbearer float32 = 40
+	MagicalResistanceSiege      float32 = 80
 )
 
 const (

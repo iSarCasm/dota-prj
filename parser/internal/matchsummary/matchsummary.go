@@ -12,12 +12,12 @@ import (
 
 // Summary is the match summary output for the analyzed hero.
 type Summary struct {
-	KDA            KDA             `json:"kda"`
-	HeroDamage     HeroDamage      `json:"hero_damage"`
-	DamageReceived DamageReceived  `json:"damage_received"`
-	TowerDamage    TowerDamage     `json:"tower_damage"`
-	Healing        Healing         `json:"healing"`
-	HeroesKilled   []HeroKillRow   `json:"heroes_killed"`
+	KDA            KDA            `json:"kda"`
+	HeroDamage     HeroDamage     `json:"hero_damage"`
+	DamageReceived DamageReceived `json:"damage_received"`
+	TowerDamage    TowerDamage    `json:"tower_damage"`
+	Healing        Healing        `json:"healing"`
+	HeroesKilled   []HeroKillRow  `json:"heroes_killed"`
 }
 
 // Handler implements common.ReplayHandler for end-game match summary stats.
