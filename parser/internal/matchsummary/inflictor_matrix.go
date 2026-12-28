@@ -1,6 +1,8 @@
 package matchsummary
 
 import (
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/dotabuff/manta"
@@ -57,10 +59,7 @@ func buildInflictorMatrix(acc inflictorHeroAccumulator) *InflictorMatrix {
 		}
 	}
 
-	heroes := make([]string, 0, len(heroTotals))
-	for hero := range heroTotals {
-		heroes = append(heroes, hero)
-	}
+	heroes := slices.Collect(maps.Keys(heroTotals))
 	sort.Slice(heroes, func(i, j int) bool {
 		if heroTotals[heroes[i]] != heroTotals[heroes[j]] {
 			return heroTotals[heroes[i]] > heroTotals[heroes[j]]
