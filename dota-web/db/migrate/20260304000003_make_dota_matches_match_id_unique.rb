@@ -25,4 +25,3 @@ class MakeDotaMatchesMatchIdUnique < ActiveRecord::Migration[8.1]
     add_index :dota_matches, :match_id
   end
 end
-

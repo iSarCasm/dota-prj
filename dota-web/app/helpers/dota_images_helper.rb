@@ -1,5 +1,5 @@
 module DotaImagesHelper
-  IMAGE_EXTENSIONS = [".png", ".webp", ".jpg", ".jpeg", ".gif", ".svg"].freeze
+  IMAGE_EXTENSIONS = [ ".png", ".webp", ".jpg", ".jpeg", ".gif", ".svg" ].freeze
 
   # Render a local image from app/assets/images by "display name".
   #
@@ -38,4 +38,3 @@ module DotaImagesHelper
     nil
   end
 end
-

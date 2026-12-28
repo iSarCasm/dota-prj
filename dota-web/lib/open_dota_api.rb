@@ -66,7 +66,7 @@ class OpenDotaApi
     payload
   end
 
-  def download_replay(replay_url:, file_name: 'replay.dem')
+  def download_replay(replay_url:, file_name: "replay.dem")
     response = HTTParty.get(replay_url)
     File.binwrite(file_name, response.body)
   end

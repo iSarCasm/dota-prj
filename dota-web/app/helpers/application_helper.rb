@@ -35,14 +35,14 @@ module ApplicationHelper
 
   def inflictor_image_path(inflictor)
     key = inflictor.to_s
-    return dota_named_image_path("Blades of Attack", folders: ["item_icons"]) if key == "auto_attack"
+    return dota_named_image_path("Blades of Attack", folders: [ "item_icons" ]) if key == "auto_attack"
 
     if key.start_with?("item_")
       item_key = key.delete_prefix("item_")
       item = Rails.configuration.x.constants.items[item_key]
       dname = item.is_a?(Hash) ? item["dname"] : nil
       dname = inflictor_display_name(key) if dname.blank?
-      return dota_named_image_path(dname, folders: ["item_icons", "neutral_item_icons", "recipe_item_icons"])
+      return dota_named_image_path(dname, folders: [ "item_icons", "neutral_item_icons", "recipe_item_icons" ])
     end
 
     ability_icon_path(key)
