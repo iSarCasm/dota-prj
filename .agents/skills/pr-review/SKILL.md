@@ -1,8 +1,12 @@
 ---
 name: pr-review
-description: Review pull request diffs for code quality, readability, and Go performance.
+description: Review a posted GitHub PR for the Dota 2 replay parser and analyzer and post inline review comments.
 ---
 
-Review the diff against its base. Flag regressions, unclear control flow, duplication, and unnecessary complexity. In Go hot paths, check for repeated work, allocations, copies, and lock contention. Suggest a benchmark when impact is uncertain.
+Read the PR, diff, surrounding code, and existing discussions. Post actionable inline comments on changed lines. Prefix each with `[Codex]`. Avoid duplicate feedback.
 
-Report actionable findings by severity. Cite the file and line, explain the impact, and suggest a concise fix. Skip style preferences.
+**Go parser and analysis** — Check replay processing speed, readability, and how easily developers can debug, test, and benchmark changes. Suggest short inline code comments where the reasoning is unclear. Keep parsed data reusable so new gameplay insights and player coaching suggestions can be built in Go without rewriting the parser.
+
+**Rails UI** — Check that the custom UI loads quickly and updates without page refreshes. Favor readable, idiomatic Rails, Hotwire, Stimulus, Action Cable, and simple JavaScript. Avoid React.
+
+Push back on design decisions that hurt long-term maintainability or extensibility. Explain the concrete cost and suggest a better approach.
