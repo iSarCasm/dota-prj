@@ -78,23 +78,23 @@
 
     <div class="analysis-tabs">
       <% if has_summary %>
-        <input type="radio" name="analysis_tab" id="tab-summary" checked>
+        <%= radio_button_tag "analysis_tab", "summary", true, id: "tab-summary" %>
         <label for="tab-summary">Summary</label>
       <% end %>
       <% if has_mana %>
-        <input type="radio" name="analysis_tab" id="tab-mana" <%= "checked" unless has_summary %>>
+        <%= radio_button_tag "analysis_tab", "mana", !has_summary, id: "tab-mana" %>
         <label for="tab-mana">Mana</label>
       <% end %>
       <% if has_abilities %>
-        <input type="radio" name="analysis_tab" id="tab-abilities" <%= "checked" if !has_summary && !has_mana %>>
+        <%= radio_button_tag "analysis_tab", "abilities", !has_summary && !has_mana, id: "tab-abilities" %>
         <label for="tab-abilities">Abilities</label>
       <% end %>
       <% if has_insights %>
-        <input type="radio" name="analysis_tab" id="tab-insights" <%= "checked" if !has_summary && !has_mana && !has_abilities && !has_last_hits %>>
+        <%= radio_button_tag "analysis_tab", "insights", !has_summary && !has_mana && !has_abilities, id: "tab-insights" %>
         <label for="tab-insights">Insights</label>
       <% end %>
       <% if has_last_hits %>
-        <input type="radio" name="analysis_tab" id="tab-lasthits" <%= "checked" if !has_summary && !has_mana && !has_abilities && !has_insights %>>
+        <%= radio_button_tag "analysis_tab", "lasthits", !has_summary && !has_mana && !has_abilities && !has_insights, id: "tab-lasthits" %>
         <label for="tab-lasthits">Last Hits (<%= last_hits_data["missed_last_hits_total"] || missed_last_hits.size %>)</label>
       <% end %>
 
