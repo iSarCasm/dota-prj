@@ -20,7 +20,7 @@ func replayHeroes(path string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var header [12]byte
 	if _, err = io.ReadFull(f, header[:]); err != nil {
 		return nil, err
@@ -32,7 +32,10 @@ func replayHeroes(path string) ([]string, error) {
 	if _, err = f.Seek(int64(offset), io.SeekStart); err != nil {
 		return nil, err
 	}
-	r := bufio.NewReader(f)
+	return readReplayFooter(bufio.NewReader(f))
+}
+
+func readReplayFooter(r *bufio.Reader) ([]string, error) {
 	cmd, err := binary.ReadUvarint(r)
 	const compressed = uint64(dota.EDemoCommands_DEM_IsCompressed)
 	if err != nil || cmd&^compressed != uint64(dota.EDemoCommands_DEM_FileInfo) {
@@ -64,6 +67,10 @@ func replayHeroes(path string) ([]string, error) {
 	if err := proto.Unmarshal(data, &info); err != nil {
 		return nil, err
 	}
+	return heroesFromInfo(&info)
+}
+
+func heroesFromInfo(info *dota.CDemoFileInfo) ([]string, error) {
 	var heroes []string
 	seen := map[string]bool{}
 	for _, player := range info.GetGameInfo().GetDota().GetPlayerInfo() {
