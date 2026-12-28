@@ -205,3 +205,15 @@ nameIndex, _ := e.GetInt32("m_pEntity.m_nameStringableIndex")
 name, ok := p.LookupStringByIndex("EntityNames", nameIndex)
 ```
 will give `npc_dota_creep_lane` instead of `npc_dota_creep_badguys_ranged`
+
+## Continuous integration
+
+GitHub Actions runs the affected checks on pull requests and pushes to main.
+Run the same checks locally from the repository root with `make -k ci` to continue after failures.
+
+- `make ci-go` checks formatting, runs vet and short tests, builds the parser and runs `make ci-go-lint`. Install golangci-lint v2.16.0 for linting. Functions are limited to 60 lines and cyclomatic complexity 15.
+- `make ci-semgrep` scans parser and dota-web with public rules and metrics disabled. Install locally with `pipx install semgrep==1.190.0`.
+- `make ci-security` runs Semgrep, Brakeman and bundler-audit. Use `make -k ci-security` to see all findings. These checks require network access.
+- `make ci-rails` runs security checks and RuboCop, prepares the PostgreSQL test database and runs Rails tests. Run `bundle install` in `dota-web` first.
+- `make integration` runs replay tests locally. Missing replays are reported as skipped. See [replay setup](dota-replays/README.md).
+- `make ci-full` runs all CI checks and replay tests.
