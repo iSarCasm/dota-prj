@@ -1,10 +1,10 @@
 name: Parser
 on:
   pull_request:
-    paths: ['parser/**', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
+    paths: ['parser/**', '.golangci.yml', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
   push:
     branches: [main]
-    paths: ['parser/**', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
+    paths: ['parser/**', '.golangci.yml', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
 permissions:
   contents: read
 jobs:
@@ -20,3 +20,7 @@ jobs:
             parser/go.sum
             go.work.sum
       - run: make ci-go-test
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: ./parser/...

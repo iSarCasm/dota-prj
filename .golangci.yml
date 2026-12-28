@@ -1,0 +1,23 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - errcheck
+    - funlen
+    - gocyclo
+    - ineffassign
+    - revive
+    - staticcheck
+  settings:
+    gocyclo:
+      min-complexity: 15 # Report scores above 15.
+    funlen:
+      lines: 60
+      statements: -1
+formatters:
+  enable:
+    - gofumpt
+issues:
+  uniq-by-line: false
+  max-issues-per-linter: 0
+  max-same-issues: 0
