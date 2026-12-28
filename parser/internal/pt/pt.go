@@ -118,64 +118,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		cn := e.GetClassName()
 
 		if cn == "CDOTA_Item_PowerTreads" {
-			ownerID := uint32(0)
-			if v, ok := e.GetUint32("m_iPlayerOwnerID"); ok {
-				ownerID = v
-			} else {
-				log.Printf("PT OnEntity tick=%d: missing m_iPlayerOwnerID on %s", entityTick, e.String())
-				return nil
-			}
-
-			ownerHero := ""
-			if hr, ok := ctx.PlayerIDToHero[ownerID]; ok {
-				ownerHero = hr.ClassName
-			}
-
-			if ownerHero != h.heroClass {
-				return nil
-			}
-			for _, ptUsage := range h.usages {
-				toAttr, okToAttr := e.GetInt32("m_iStat")
-				assembledAt, okAssembledAt := e.GetFloat32("m_flAssembledTime")
-
-				attrString := "unknown"
-				if okToAttr && toAttr >= 0 && int(toAttr) < len(statStrings) {
-					attrString = statStrings[int(toAttr)]
-				}
-
-				if okAssembledAt && ptUsage.Timestamp >= assembledAt-0.01 {
-					emitKey := fmt.Sprintf("%.3f_%s", ptUsage.Timestamp, ownerHero)
-					if !h.emitted[emitKey] {
-						h.emitted[emitKey] = true
-						h.switches = append(h.switches, SwitchEvent{
-							Timestamp:     ptUsage.Timestamp,
-							Attribute:     attrString,
-							PrevHealth:    h.heroPrev.Health,
-							PrevMaxHealth: h.heroPrev.MaxHealth,
-							PrevMana:      h.heroPrev.Mana,
-							PrevMaxMana:   h.heroPrev.MaxMana,
-							Health:        h.heroCur.Health,
-							MaxHealth:     h.heroCur.MaxHealth,
-							Mana:          h.heroCur.Mana,
-							MaxMana:       h.heroCur.MaxMana,
-						})
-					}
-					// if okAttr {
-					// 	log.Printf("%s: uses Power Treads at %.3f changing attribute to %s (%d) (ticktime %.3f)", ownerHero, ptUsage.Timestamp, attrString, toAttr, entityTime)
-					// } else {
-					// 	log.Printf("%s: uses Power Treads at %.3f (ticktime %.3f) [m_iStat missing]", ownerHero, ptUsage.Timestamp, entityTime)
-					// }
-
-					// if h.heroPrev != nil && h.heroCur != nil &&
-					// 	h.heroPrev.HasHealth && h.heroCur.HasHealth && h.heroPrev.HasMana && h.heroCur.HasMana {
-					// 	log.Printf("%s snapshot delta: maxHealth %d -> %d, maxMana %.3f -> %.3f (prevT=%.3fs curT=%.3fs)",
-					// 		h.heroClass, h.heroPrev.MaxHealth, h.heroCur.MaxHealth,
-					// 		h.heroPrev.MaxMana, h.heroCur.MaxMana,
-					// 		h.heroPrev.Time, h.heroCur.Time,
-					// 	)
-					// }
-				}
-			}
+			h.recordSwitches(e, ctx, entityTick)
 			return nil
 		}
 
@@ -200,6 +143,48 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 	})
 }
 
+func (h *Handler) recordSwitches(e *manta.Entity, ctx *common.ParseContext, entityTick uint32) {
+	ownerID, ok := e.GetUint32("m_iPlayerOwnerID")
+	if !ok {
+		log.Printf("PT OnEntity tick=%d: missing m_iPlayerOwnerID on %s", entityTick, e.String())
+		return
+	}
+	ownerHero := ctx.PlayerIDToHero[ownerID].ClassName
+	if ownerHero != h.heroClass || len(h.usages) == 0 || h.heroPrev == nil || h.heroCur == nil {
+		return
+	}
+	assembledAt, ok := e.GetFloat32("m_flAssembledTime")
+	if !ok {
+		return
+	}
+	attrString := "unknown"
+	if stat, ok := e.GetInt32("m_iStat"); ok && stat >= 0 && int(stat) < len(statStrings) {
+		attrString = statStrings[stat]
+	}
+	for _, ptUsage := range h.usages {
+		if ptUsage.Timestamp < assembledAt-0.01 {
+			continue
+		}
+		emitKey := fmt.Sprintf("%.3f_%s", ptUsage.Timestamp, ownerHero)
+		if !h.emitted[emitKey] {
+			h.emitted[emitKey] = true
+			h.switches = append(h.switches, SwitchEvent{
+				Timestamp:     ptUsage.Timestamp,
+				Attribute:     attrString,
+				PrevHealth:    h.heroPrev.Health,
+				PrevMaxHealth: h.heroPrev.MaxHealth,
+				PrevMana:      h.heroPrev.Mana,
+				PrevMaxMana:   h.heroPrev.MaxMana,
+				Health:        h.heroCur.Health,
+				MaxHealth:     h.heroCur.MaxHealth,
+				Mana:          h.heroCur.Mana,
+				MaxMana:       h.heroCur.MaxMana,
+			})
+		}
+
+	}
+}
+
 func missedManaSave(currentMana float32, currentMaxMana float32, manacost int32) int32 {
 	wouldBeMaxMana := currentMaxMana + 120 // TODO: this is some sort of patch constant
 	wouldBeMana := currentMana / currentMaxMana * wouldBeMaxMana
@@ -221,15 +206,30 @@ func (h *Handler) attributeAtTime(t float32) string {
 
 // buildInsights returns PT-related insights: (1) mana ability used without PT on int => bad minor, (2) int -> mana ability -> non-int within 10s => good.
 func (h *Handler) buildInsights() []common.Insight {
-	var out []common.Insight
-	const goodWindowSec = 10.0 // TODO: make this a constant
-
 	if h.abilitiesHandler == nil {
-		return out
+		return nil
 	}
-	abilityUsages := h.abilitiesHandler.Usages()
+	usages := h.abilitiesHandler.Usages()
+	out := h.missedSwitches(usages)
+	out = h.appendEfficientSwitches(out, usages)
 
-	// 1. Mana ability used without PT on int => mistake (minor). Show how much mana could be saved (using mana handler for accurate mana at use time).
+	// Sort by first timestamp so good and bad insights are interleaved chronologically.
+	sort.Slice(out, func(a, b int) bool {
+		ta := float32(0)
+		if len(out[a].Timestamps) > 0 {
+			ta = out[a].Timestamps[0]
+		}
+		tb := float32(0)
+		if len(out[b].Timestamps) > 0 {
+			tb = out[b].Timestamps[0]
+		}
+		return ta < tb
+	})
+	return out
+}
+
+func (h *Handler) missedSwitches(abilityUsages []abilities.Usage) []common.Insight {
+	var out []common.Insight
 	for _, u := range abilityUsages {
 		if u.Type != abilities.UsageTypeAbility || u.ManaCost <= 0 {
 			continue
@@ -259,7 +259,11 @@ func (h *Handler) buildInsights() []common.Insight {
 		})
 	}
 
-	// 2. Switch to INT -> use mana ability/abilities -> switch to non-INT within 10s => good. Capture all abilities in the window.
+	return out
+}
+
+func (h *Handler) appendEfficientSwitches(out []common.Insight, abilityUsages []abilities.Usage) []common.Insight {
+	const goodWindowSec = 10
 	for i, s := range h.switches {
 		if s.Attribute != "int" {
 			continue
@@ -280,78 +284,68 @@ func (h *Handler) buildInsights() []common.Insight {
 		if t3 == 0 {
 			continue
 		}
-		// Collect all mana abilities used in (t1, t3]
-		type abAt struct {
-			t    float32
-			name string
-			cost int32
-		}
-		var used []abAt
-		for _, ab := range abilityUsages {
-			if ab.Type != abilities.UsageTypeAbility || ab.ManaCost <= 0 {
-				continue
-			}
-			if ab.Timestamp > t1 && ab.Timestamp <= t3 {
-				used = append(used, abAt{ab.Timestamp, ab.AbilityName, ab.ManaCost})
-			}
-		}
-		if len(used) == 0 {
+		out = h.appendSwitchWindow(out, abilityUsages, t1, t3)
+	}
+	return out
+}
+
+func (h *Handler) appendSwitchWindow(out []common.Insight, abilityUsages []abilities.Usage, t1, t3 float32) []common.Insight {
+	type abAt struct {
+		t    float32
+		name string
+		cost int32
+	}
+	var used []abAt
+	for _, ab := range abilityUsages {
+		if ab.Type != abilities.UsageTypeAbility || ab.ManaCost <= 0 {
 			continue
 		}
-		// Sort by timestamp (usages are usually ordered but ensure)
-		sort.Slice(used, func(a, b int) bool { return used[a].t < used[b].t })
-		abilitiesDetail := make([]map[string]interface{}, 0, len(used))
-		abilityTimestamps := make([]float32, 0, len(used))
-		for _, u := range used {
-			abilityTimestamps = append(abilityTimestamps, u.t)
-			abilitiesDetail = append(abilitiesDetail, map[string]interface{}{
-				"ability_name": u.name,
-				"timestamp":    u.t,
-				"mana_cost":    u.cost,
-			})
+		if ab.Timestamp > t1 && ab.Timestamp <= t3 {
+			used = append(used, abAt{ab.Timestamp, ab.AbilityName, ab.ManaCost})
 		}
-		// timestamps: t1, then all ability timestamps, then t3
-		ts := make([]float32, 0, 2+len(abilityTimestamps))
-		ts = append(ts, t1)
-		ts = append(ts, abilityTimestamps...)
-		ts = append(ts, t3)
-		details := map[string]interface{}{
-			"abilities":    abilitiesDetail,
-			"duration_sec": t3 - t1,
-		}
-		if h.manaHandler != nil {
-			if manaVal, maxManaVal, ok := h.manaHandler.ManaAtTime(t1); ok {
-				details["mana_before_int_switch"] = manaVal
-				details["max_mana_before_int_switch"] = maxManaVal
-			}
-			if len(used) > 0 {
-				if manaVal, maxManaVal, ok := h.manaHandler.ManaAtTime(used[len(used)-1].t); ok && maxManaVal > 0 {
-					details["total_mana_saved"] = missedManaSave(manaVal, maxManaVal, used[len(used)-1].cost)
-				}
-			}
-		}
-		out = append(out, common.Insight{
-			Type:       "pt_efficient_switch",
-			Timestamps: ts,
-			Verdict:    "good",
-			Level:      "minor",
-			Details:    details,
+	}
+	if len(used) == 0 {
+		return out
+	}
+	// Sort by timestamp (usages are usually ordered but ensure)
+	sort.Slice(used, func(a, b int) bool { return used[a].t < used[b].t })
+	abilitiesDetail := make([]map[string]interface{}, 0, len(used))
+	abilityTimestamps := make([]float32, 0, len(used))
+	for _, u := range used {
+		abilityTimestamps = append(abilityTimestamps, u.t)
+		abilitiesDetail = append(abilitiesDetail, map[string]interface{}{
+			"ability_name": u.name,
+			"timestamp":    u.t,
+			"mana_cost":    u.cost,
 		})
 	}
-
-	// Sort by first timestamp so good and bad insights are interleaved chronologically.
-	sort.Slice(out, func(a, b int) bool {
-		ta := float32(0)
-		if len(out[a].Timestamps) > 0 {
-			ta = out[a].Timestamps[0]
+	// timestamps: t1, then all ability timestamps, then t3
+	ts := make([]float32, 0, 2+len(abilityTimestamps))
+	ts = append(ts, t1)
+	ts = append(ts, abilityTimestamps...)
+	ts = append(ts, t3)
+	details := map[string]interface{}{
+		"abilities":    abilitiesDetail,
+		"duration_sec": t3 - t1,
+	}
+	if h.manaHandler != nil {
+		if manaVal, maxManaVal, ok := h.manaHandler.ManaAtTime(t1); ok {
+			details["mana_before_int_switch"] = manaVal
+			details["max_mana_before_int_switch"] = maxManaVal
 		}
-		tb := float32(0)
-		if len(out[b].Timestamps) > 0 {
-			tb = out[b].Timestamps[0]
+		if len(used) > 0 {
+			if manaVal, maxManaVal, ok := h.manaHandler.ManaAtTime(used[len(used)-1].t); ok && maxManaVal > 0 {
+				details["total_mana_saved"] = missedManaSave(manaVal, maxManaVal, used[len(used)-1].cost)
+			}
 		}
-		return ta < tb
+	}
+	return append(out, common.Insight{
+		Type:       "pt_efficient_switch",
+		Timestamps: ts,
+		Verdict:    "good",
+		Level:      "minor",
+		Details:    details,
 	})
-	return out
 }
 
 // Output returns the handler's contribution to the final JSON (key "power_treads", optional "insights").
