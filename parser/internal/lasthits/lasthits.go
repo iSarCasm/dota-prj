@@ -294,88 +294,81 @@ func onCombatLogEntry(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry, players [
 		return nil
 	}
 
-	switch m.GetType() {
-	case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE:
-		attackerClass := common.GetHeroClassName(realAttackerName)
-		h := byClass[attackerClass]
-		if h == nil || m.GetIsAttackerIllusion() {
-			return nil
-		}
-
-		if creeps.TypeFromTargetName(realTargetName) == "" {
-			return nil
-		}
-
-		inflictorName := m.GetInflictorName()
-		if !isLasthitInflictorDamage(inflictorName, h.lasthitInflictorList, func(idx uint32) (string, bool) {
-			return p.LookupStringByIndex("CombatLogNames", int32(idx))
-		}) {
-			return nil
-		}
-
-		h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
-			id:        h.allocateID(),
-			creepName: realTargetName,
-			tick:      tick,
-			gameTime:  gameTime,
-			health:    m.GetHealth(),
-			damage:    int32(m.GetValue()),
-		})
-
-		if tick == 14377 {
-			log.Printf("tick %d pendingHeroDamageLogs: %+v", tick, h.pendingHeroDamageLogs)
-		}
-
+	creepType := creeps.TypeFromTargetName(realTargetName)
+	if creepType == "" {
 		return nil
-
-	case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DEATH:
-		creepType := creeps.TypeFromTargetName(realTargetName)
-		if creepType == "" {
-			return nil
+	}
+	attackerClass := common.GetHeroClassName(realAttackerName)
+	if m.GetType() == dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE {
+		h := byClass[attackerClass]
+		if h != nil && !m.GetIsAttackerIllusion() {
+			h.recordCreepDamage(p, m, realTargetName, gameTime)
 		}
-
-		attackerClass := common.GetHeroClassName(realAttackerName)
-		for _, h := range players {
-			weAreKiller := attackerClass == h.heroClass && !m.GetIsAttackerIllusion()
-
-			if weAreKiller {
-				h.pendingHeroKillLogs = append(h.pendingHeroKillLogs, pendingCLogCreepEvent{
-					creepName: realTargetName,
-					tick:      tick,
-					damage:    int32(m.GetValue()),
-					health:    m.GetHealth(),
-					gameTime:  gameTime,
-				})
-				h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
-					creepName: realTargetName,
-					tick:      tick,
-					gameTime:  gameTime,
-					health:    m.GetHealth(),
-					damage:    int32(m.GetValue()),
-				})
-				switch creepType {
-				case "lane":
-					if m.GetAttackerTeam() == m.GetTargetTeam() {
-						h.denies++
-						h.events = append(h.events, Event{Timestamp: gameTime, Type: "deny", CreepName: realTargetName})
-					} else {
-						h.lastHitsLane++
-						h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
-					}
-				case "jungle":
-					h.lastHitsJungle++
-					h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
-				}
-			} else {
-				h.pendingOtherKillLogs = append(h.pendingOtherKillLogs, pendingCLogCreepEvent{
-					creepName: realTargetName,
-					tick:      tick,
-					gameTime:  gameTime,
-				})
-			}
-		}
+	} else {
+		recordCreepDeath(players, m, attackerClass, realTargetName, creepType, tick, gameTime)
 	}
 	return nil
+}
+
+func (h *Handler) recordCreepDamage(p *manta.Parser, m *dota.CMsgDOTACombatLogEntry, realTargetName string, gameTime float32) {
+	tick := p.Tick
+	inflictorName := m.GetInflictorName()
+	if !isLasthitInflictorDamage(inflictorName, h.lasthitInflictorList, func(idx uint32) (string, bool) {
+		return p.LookupStringByIndex("CombatLogNames", int32(idx))
+	}) {
+		return
+	}
+
+	h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
+		id:        h.allocateID(),
+		creepName: realTargetName,
+		tick:      tick,
+		gameTime:  gameTime,
+		health:    m.GetHealth(),
+		damage:    int32(m.GetValue()),
+	})
+}
+
+func recordCreepDeath(players []*Handler, m *dota.CMsgDOTACombatLogEntry, attackerClass, realTargetName, creepType string, tick uint32, gameTime float32) {
+	for _, h := range players {
+		weAreKiller := attackerClass == h.heroClass && !m.GetIsAttackerIllusion()
+
+		if weAreKiller {
+			h.pendingHeroKillLogs = append(h.pendingHeroKillLogs, pendingCLogCreepEvent{
+				creepName: realTargetName,
+				tick:      tick,
+				damage:    int32(m.GetValue()),
+				health:    m.GetHealth(),
+				gameTime:  gameTime,
+			})
+			h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
+				creepName: realTargetName,
+				tick:      tick,
+				gameTime:  gameTime,
+				health:    m.GetHealth(),
+				damage:    int32(m.GetValue()),
+			})
+			switch creepType {
+			case "lane":
+				if m.GetAttackerTeam() == m.GetTargetTeam() {
+					h.denies++
+					h.events = append(h.events, Event{Timestamp: gameTime, Type: "deny", CreepName: realTargetName})
+				} else {
+					h.lastHitsLane++
+					h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
+				}
+			case "jungle":
+				h.lastHitsJungle++
+				h.events = append(h.events, Event{Timestamp: gameTime, Type: "last_hit", CreepName: realTargetName})
+			}
+		} else {
+			h.pendingOtherKillLogs = append(h.pendingOtherKillLogs, pendingCLogCreepEvent{
+				creepName: realTargetName,
+				tick:      tick,
+				gameTime:  gameTime,
+			})
+		}
+	}
 }
 
 func entityName(p *manta.Parser, e *manta.Entity) string {

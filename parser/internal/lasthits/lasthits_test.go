@@ -231,198 +231,13 @@ func TestTwoRangedCreepsSamePostHealth_NoFalseMissWhenHeroGetsLH(t *testing.T) {
 }
 
 func TestLasthits(t *testing.T) {
-	t.Run("when 1 damage combat log", func(t *testing.T) {
-		t.Run("with 3 matching creeps", func(t *testing.T) {
-			t.Run("binds them into conflict group", func(t *testing.T) {
-				h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
-				groupID := correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
-				assertThreeCreepsInConflictGroup(t, h, creepA, creepB, creepC, groupID, 1)
-			})
+	t.Run("when 1 damage combat log", testSingleDamage)
 
-			t.Run("counts as a miss if none were killed by player", func(t *testing.T) {
-				h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
-				correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
+	t.Run("when 3 damage combat logs on same tick", testThreeDamage)
 
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage1+15)
-				creepDiedEntityUpdate(h, creepA, tickDamage1+15)
-				flushTick(h, tickDamage1+15)
+	t.Run("when hero last-hits and enemy kills another creep on same tick", testSimultaneousKills)
 
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage1+18)
-				creepDiedEntityUpdate(h, creepB, tickDamage1+18)
-				flushTick(h, tickDamage1+18)
-
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage1+21)
-				creepDiedEntityUpdate(h, creepC, tickDamage1+21)
-				flushTick(h, tickDamage1+21)
-
-				if len(h.missedEvents) != 1 {
-					t.Fatalf("missedEvents = %+v, want 1", h.missedEvents)
-				}
-			})
-
-			t.Run("does not count as a miss when hero gets one last hit and enemies take the rest on same tick", func(t *testing.T) {
-				h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
-				correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
-
-				heroKillCreepCombatLog(h, testRangedName, tickDamage1)
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage1)
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage1)
-
-				creepDiedEntityUpdate(h, creepA, tickDamage1)
-				creepDiedEntityUpdate(h, creepB, tickDamage1)
-				creepDiedEntityUpdate(h, creepC, tickDamage1)
-				flushTick(h, tickDamage1)
-
-				if len(h.missedEvents) != 0 {
-					t.Fatalf("missedEvents = %+v, want none (hero kill fulfills the damage slot)", h.missedEvents)
-				}
-			})
-		})
-	})
-
-	t.Run("when 3 damage combat logs on same tick", func(t *testing.T) {
-		t.Run("with 4 matching creeps", func(t *testing.T) {
-			t.Run("counts as 1 miss when 2 hero kills and 2 enemy kills", func(t *testing.T) {
-				h, creepsIdx := setupFourMatchingCreepsThreeDamageLogs(t)
-				creepA, creepB, creepC, creepD := creepsIdx[0], creepsIdx[1], creepsIdx[2], creepsIdx[3]
-				groupID := correlateFourMatchingCreeps(h, creepsIdx)
-				if h.conflictGroups[groupID].remainingCombatLogsCount != 3 {
-					t.Fatalf("remainingCombatLogsCount = %d, want 3", h.conflictGroups[groupID].remainingCombatLogsCount)
-				}
-
-				heroKillCreepCombatLog(h, testRangedName, tickDamage3)
-				heroKillCreepCombatLog(h, testRangedName, tickDamage3)
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
-
-				creepDiedEntityUpdate(h, creepA, tickDamage3)
-				creepDiedEntityUpdate(h, creepB, tickDamage3)
-				creepDiedEntityUpdate(h, creepC, tickDamage3)
-				creepDiedEntityUpdate(h, creepD, tickDamage3)
-				flushTick(h, tickDamage3)
-
-				if len(h.missedEvents) != 2 {
-					t.Fatalf("missedEvents = %+v, want 2 (one miss per enemy death while slots remain)", h.missedEvents)
-				}
-			})
-
-			t.Run("does not count as miss when 3 hero kills and 1 enemy kill", func(t *testing.T) {
-				h, creepsIdx := setupFourMatchingCreepsThreeDamageLogs(t)
-				creepA, creepB, creepC, creepD := creepsIdx[0], creepsIdx[1], creepsIdx[2], creepsIdx[3]
-				correlateFourMatchingCreeps(h, creepsIdx)
-
-				heroKillCreepCombatLog(h, testRangedName, tickDamage3)
-				heroKillCreepCombatLog(h, testRangedName, tickDamage3)
-				heroKillCreepCombatLog(h, testRangedName, tickDamage3)
-				enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
-
-				creepDiedEntityUpdate(h, creepA, tickDamage3)
-				creepDiedEntityUpdate(h, creepB, tickDamage3)
-				creepDiedEntityUpdate(h, creepC, tickDamage3)
-				creepDiedEntityUpdate(h, creepD, tickDamage3)
-				flushTick(h, tickDamage3)
-
-				if len(h.missedEvents) != 0 {
-					t.Fatalf("missedEvents = %+v, want none (all combat-log slots fulfilled)", h.missedEvents)
-				}
-			})
-		})
-	})
-
-	t.Run("when hero last-hits and enemy kills another creep on same tick", func(t *testing.T) {
-		const (
-			creep1    int32 = 30
-			creep2    int32 = 31
-			deathTick       = tickHeroLH + 6
-		)
-
-		run := func(t *testing.T, creep1DiesFirst bool) {
-			t.Helper()
-			h := testHandler()
-
-			seedRanged(h, creep1, 160, tickHeroLH-1)
-			seedRanged(h, creep2, 160, tickHeroLH-1)
-			heroDamageCreepCombatLog(h, testRangedName, tickHeroLH, 120, 40)
-			updateCreepHealth(h, creep1, 120, manta.EntityOpUpdated, tickHeroLH)
-			flushTick(h, tickHeroLH)
-			if h.creepTracks[creep1].heroDamagedTick != tickHeroLH {
-				t.Fatalf("creep1 heroDamagedTick = %v, want %v", h.creepTracks[creep1].heroDamagedTick, tickHeroLH)
-			}
-
-			heroKillCreepCombatLog(h, testRangedName, deathTick)
-			enemyKillCreepCombatLog(h, testRangedName, deathTick)
-
-			if creep1DiesFirst {
-				creepDiedEntityUpdate(h, creep1, deathTick)
-				creepDiedEntityUpdate(h, creep2, deathTick)
-			} else {
-				creepDiedEntityUpdate(h, creep2, deathTick)
-				creepDiedEntityUpdate(h, creep1, deathTick)
-			}
-			flushTick(h, deathTick)
-
-			if len(h.missedEvents) != 0 {
-				t.Fatalf("missedEvents = %+v, want none (hero got LH; enemy kill was on other creep)", h.missedEvents)
-			}
-		}
-
-		t.Run("creep1 dies first", func(t *testing.T) { run(t, true) })
-		t.Run("creep2 dies first", func(t *testing.T) { run(t, false) })
-	})
-
-	t.Run("when 2 damage combat logs on same tick", func(t *testing.T) {
-		t.Run("with 3 matching creeps and a fourth unrelated creep", func(t *testing.T) {
-			t.Run("does not count as miss when 3 hero kills and 1 enemy kill on same tick", func(t *testing.T) {
-				h, creepA, creepB, creepC, creepD := setupTwoDamageThreeMatchingCreepsAndD(t)
-				groupID := correlateTwoDamageThreeMatchingCreeps(h, creepA, creepB, creepC)
-				if h.conflictGroups[groupID].remainingCombatLogsCount != 2 {
-					t.Fatalf("remainingCombatLogsCount = %d, want 2", h.conflictGroups[groupID].remainingCombatLogsCount)
-				}
-				if h.creepTracks[creepD].conflictGroupID != 0 {
-					t.Fatal("creep d must not join the conflict group")
-				}
-
-				const deathTick = tickDamage2 + 15
-
-				heroKillCreepCombatLog(h, testRangedName, deathTick)
-				heroKillCreepCombatLog(h, testRangedName, deathTick)
-				heroKillCreepCombatLog(h, testRangedName, deathTick)
-				enemyKillCreepCombatLog(h, testRangedName, deathTick)
-
-				creepDiedEntityUpdate(h, creepA, deathTick)
-				creepDiedEntityUpdate(h, creepB, deathTick)
-				creepDiedEntityUpdate(h, creepC, deathTick)
-				creepDiedEntityUpdate(h, creepD, deathTick)
-				flushTick(h, deathTick)
-
-				if len(h.missedEvents) != 0 {
-					t.Fatalf("missedEvents = %+v, want none (both damage slots fulfilled by hero kills)", h.missedEvents)
-				}
-			})
-
-			t.Run("does not count as a miss when 2 hero kills and 2 enemy kills on same tick", func(t *testing.T) {
-				h, creepA, creepB, creepC, creepD := setupTwoDamageThreeMatchingCreepsAndD(t)
-				correlateTwoDamageThreeMatchingCreeps(h, creepA, creepB, creepC)
-
-				const deathTick = tickDamage2 + 15
-
-				heroKillCreepCombatLog(h, testRangedName, deathTick)
-				heroKillCreepCombatLog(h, testRangedName, deathTick)
-				enemyKillCreepCombatLog(h, testRangedName, deathTick)
-				enemyKillCreepCombatLog(h, testRangedName, deathTick)
-
-				creepDiedEntityUpdate(h, creepA, deathTick)
-				creepDiedEntityUpdate(h, creepD, deathTick)
-				creepDiedEntityUpdate(h, creepB, deathTick)
-				creepDiedEntityUpdate(h, creepC, deathTick)
-				flushTick(h, deathTick)
-
-				if len(h.missedEvents) != 0 {
-					t.Fatalf("missedEvents = %+v, want none (both damage slots fulfilled by hero kills)", h.missedEvents)
-				}
-			})
-		})
-	})
+	t.Run("when 2 damage combat logs on same tick", testTwoDamage)
 }
 
 func setupTwoDamageThreeMatchingCreepsAndD(t *testing.T) (*Handler, int32, int32, int32, int32) {
@@ -650,4 +465,197 @@ func TestMissedLastHit_OutsideWindowNotCounted(t *testing.T) {
 	if len(h.missedEvents) != 0 {
 		t.Fatalf("missedEvents len = %d, want 0 outside window", len(h.missedEvents))
 	}
+}
+
+func testSingleDamage(t *testing.T) {
+	t.Run("with 3 matching creeps", func(t *testing.T) {
+		t.Run("binds them into conflict group", func(t *testing.T) {
+			h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
+			groupID := correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
+			assertThreeCreepsInConflictGroup(t, h, creepA, creepB, creepC, groupID, 1)
+		})
+
+		t.Run("counts as a miss if none were killed by player", func(t *testing.T) {
+			h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
+			correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
+
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage1+15)
+			creepDiedEntityUpdate(h, creepA, tickDamage1+15)
+			flushTick(h, tickDamage1+15)
+
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage1+18)
+			creepDiedEntityUpdate(h, creepB, tickDamage1+18)
+			flushTick(h, tickDamage1+18)
+
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage1+21)
+			creepDiedEntityUpdate(h, creepC, tickDamage1+21)
+			flushTick(h, tickDamage1+21)
+
+			if len(h.missedEvents) != 1 {
+				t.Fatalf("missedEvents = %+v, want 1", h.missedEvents)
+			}
+		})
+
+		t.Run("does not count as a miss when hero gets one last hit and enemies take the rest on same tick", func(t *testing.T) {
+			h, creepA, creepB, creepC := setupThreeMatchingCreeps(t)
+			correlateThreeMatchingCreeps(h, creepA, creepB, creepC)
+
+			heroKillCreepCombatLog(h, testRangedName, tickDamage1)
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage1)
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage1)
+
+			creepDiedEntityUpdate(h, creepA, tickDamage1)
+			creepDiedEntityUpdate(h, creepB, tickDamage1)
+			creepDiedEntityUpdate(h, creepC, tickDamage1)
+			flushTick(h, tickDamage1)
+
+			if len(h.missedEvents) != 0 {
+				t.Fatalf("missedEvents = %+v, want none (hero kill fulfills the damage slot)", h.missedEvents)
+			}
+		})
+	})
+}
+
+func testThreeDamage(t *testing.T) {
+	t.Run("with 4 matching creeps", func(t *testing.T) {
+		t.Run("counts as 1 miss when 2 hero kills and 2 enemy kills", func(t *testing.T) {
+			h, creepsIdx := setupFourMatchingCreepsThreeDamageLogs(t)
+			creepA, creepB, creepC, creepD := creepsIdx[0], creepsIdx[1], creepsIdx[2], creepsIdx[3]
+			groupID := correlateFourMatchingCreeps(h, creepsIdx)
+			if h.conflictGroups[groupID].remainingCombatLogsCount != 3 {
+				t.Fatalf("remainingCombatLogsCount = %d, want 3", h.conflictGroups[groupID].remainingCombatLogsCount)
+			}
+
+			heroKillCreepCombatLog(h, testRangedName, tickDamage3)
+			heroKillCreepCombatLog(h, testRangedName, tickDamage3)
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
+
+			creepDiedEntityUpdate(h, creepA, tickDamage3)
+			creepDiedEntityUpdate(h, creepB, tickDamage3)
+			creepDiedEntityUpdate(h, creepC, tickDamage3)
+			creepDiedEntityUpdate(h, creepD, tickDamage3)
+			flushTick(h, tickDamage3)
+
+			if len(h.missedEvents) != 2 {
+				t.Fatalf("missedEvents = %+v, want 2 (one miss per enemy death while slots remain)", h.missedEvents)
+			}
+		})
+
+		t.Run("does not count as miss when 3 hero kills and 1 enemy kill", func(t *testing.T) {
+			h, creepsIdx := setupFourMatchingCreepsThreeDamageLogs(t)
+			creepA, creepB, creepC, creepD := creepsIdx[0], creepsIdx[1], creepsIdx[2], creepsIdx[3]
+			correlateFourMatchingCreeps(h, creepsIdx)
+
+			heroKillCreepCombatLog(h, testRangedName, tickDamage3)
+			heroKillCreepCombatLog(h, testRangedName, tickDamage3)
+			heroKillCreepCombatLog(h, testRangedName, tickDamage3)
+			enemyKillCreepCombatLog(h, testRangedName, tickDamage3)
+
+			creepDiedEntityUpdate(h, creepA, tickDamage3)
+			creepDiedEntityUpdate(h, creepB, tickDamage3)
+			creepDiedEntityUpdate(h, creepC, tickDamage3)
+			creepDiedEntityUpdate(h, creepD, tickDamage3)
+			flushTick(h, tickDamage3)
+
+			if len(h.missedEvents) != 0 {
+				t.Fatalf("missedEvents = %+v, want none (all combat-log slots fulfilled)", h.missedEvents)
+			}
+		})
+	})
+}
+
+func testSimultaneousKills(t *testing.T) {
+	const (
+		creep1    int32 = 30
+		creep2    int32 = 31
+		deathTick       = tickHeroLH + 6
+	)
+
+	run := func(t *testing.T, creep1DiesFirst bool) {
+		t.Helper()
+		h := testHandler()
+
+		seedRanged(h, creep1, 160, tickHeroLH-1)
+		seedRanged(h, creep2, 160, tickHeroLH-1)
+		heroDamageCreepCombatLog(h, testRangedName, tickHeroLH, 120, 40)
+		updateCreepHealth(h, creep1, 120, manta.EntityOpUpdated, tickHeroLH)
+		flushTick(h, tickHeroLH)
+		if h.creepTracks[creep1].heroDamagedTick != tickHeroLH {
+			t.Fatalf("creep1 heroDamagedTick = %v, want %v", h.creepTracks[creep1].heroDamagedTick, tickHeroLH)
+		}
+
+		heroKillCreepCombatLog(h, testRangedName, deathTick)
+		enemyKillCreepCombatLog(h, testRangedName, deathTick)
+
+		if creep1DiesFirst {
+			creepDiedEntityUpdate(h, creep1, deathTick)
+			creepDiedEntityUpdate(h, creep2, deathTick)
+		} else {
+			creepDiedEntityUpdate(h, creep2, deathTick)
+			creepDiedEntityUpdate(h, creep1, deathTick)
+		}
+		flushTick(h, deathTick)
+
+		if len(h.missedEvents) != 0 {
+			t.Fatalf("missedEvents = %+v, want none (hero got LH; enemy kill was on other creep)", h.missedEvents)
+		}
+	}
+
+	t.Run("creep1 dies first", func(t *testing.T) { run(t, true) })
+	t.Run("creep2 dies first", func(t *testing.T) { run(t, false) })
+}
+
+func testTwoDamage(t *testing.T) {
+	t.Run("with 3 matching creeps and a fourth unrelated creep", func(t *testing.T) {
+		t.Run("does not count as miss when 3 hero kills and 1 enemy kill on same tick", func(t *testing.T) {
+			h, creepA, creepB, creepC, creepD := setupTwoDamageThreeMatchingCreepsAndD(t)
+			groupID := correlateTwoDamageThreeMatchingCreeps(h, creepA, creepB, creepC)
+			if h.conflictGroups[groupID].remainingCombatLogsCount != 2 {
+				t.Fatalf("remainingCombatLogsCount = %d, want 2", h.conflictGroups[groupID].remainingCombatLogsCount)
+			}
+			if h.creepTracks[creepD].conflictGroupID != 0 {
+				t.Fatal("creep d must not join the conflict group")
+			}
+
+			const deathTick = tickDamage2 + 15
+
+			heroKillCreepCombatLog(h, testRangedName, deathTick)
+			heroKillCreepCombatLog(h, testRangedName, deathTick)
+			heroKillCreepCombatLog(h, testRangedName, deathTick)
+			enemyKillCreepCombatLog(h, testRangedName, deathTick)
+
+			creepDiedEntityUpdate(h, creepA, deathTick)
+			creepDiedEntityUpdate(h, creepB, deathTick)
+			creepDiedEntityUpdate(h, creepC, deathTick)
+			creepDiedEntityUpdate(h, creepD, deathTick)
+			flushTick(h, deathTick)
+
+			if len(h.missedEvents) != 0 {
+				t.Fatalf("missedEvents = %+v, want none (both damage slots fulfilled by hero kills)", h.missedEvents)
+			}
+		})
+
+		t.Run("does not count as a miss when 2 hero kills and 2 enemy kills on same tick", func(t *testing.T) {
+			h, creepA, creepB, creepC, creepD := setupTwoDamageThreeMatchingCreepsAndD(t)
+			correlateTwoDamageThreeMatchingCreeps(h, creepA, creepB, creepC)
+
+			const deathTick = tickDamage2 + 15
+
+			heroKillCreepCombatLog(h, testRangedName, deathTick)
+			heroKillCreepCombatLog(h, testRangedName, deathTick)
+			enemyKillCreepCombatLog(h, testRangedName, deathTick)
+			enemyKillCreepCombatLog(h, testRangedName, deathTick)
+
+			creepDiedEntityUpdate(h, creepA, deathTick)
+			creepDiedEntityUpdate(h, creepD, deathTick)
+			creepDiedEntityUpdate(h, creepB, deathTick)
+			creepDiedEntityUpdate(h, creepC, deathTick)
+			flushTick(h, deathTick)
+
+			if len(h.missedEvents) != 0 {
+				t.Fatalf("missedEvents = %+v, want none (both damage slots fulfilled by hero kills)", h.missedEvents)
+			}
+		})
+	})
 }
