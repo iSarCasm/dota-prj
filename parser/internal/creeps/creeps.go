@@ -1,3 +1,4 @@
+// Package creeps classifies creep entities and combat log targets.
 package creeps
 
 import (
@@ -7,6 +8,7 @@ import (
 	"github.com/dotabuff/manta"
 )
 
+// GetEntityLocation returns world coordinates for an entity.
 func GetEntityLocation(e *manta.Entity) (float32, float32) {
 	x, _ := e.GetUint64("CBodyComponent.m_cellX")
 	y, _ := e.GetUint64("CBodyComponent.m_cellY")
@@ -17,6 +19,7 @@ func GetEntityLocation(e *manta.Entity) (float32, float32) {
 	return locX, locY
 }
 
+// IsMaxHealth reports whether the entity has full health.
 func IsMaxHealth(e *manta.Entity) bool {
 	health, ok := e.GetInt32("m_iHealth")
 	if !ok {
@@ -29,6 +32,7 @@ func IsMaxHealth(e *manta.Entity) bool {
 	return health >= maxHealth
 }
 
+// GetWaveNumber returns the one-based wave number at gameTime.
 func GetWaveNumber(gameTime float32) int {
 	// 1st wave starts at 0:00
 	// 2nd wave is 0:30
@@ -60,6 +64,7 @@ func IsLaneCreep(className string) bool {
 	return className == "CDOTA_BaseNPC_Creep_Lane" || className == "CDOTA_BaseNPC_Creep_Siege"
 }
 
+// IsCreep reports whether the class represents a creep.
 func IsCreep(className string) bool {
 	return strings.HasPrefix(className, "CDOTA_BaseNPC_Creep")
 }
@@ -72,6 +77,7 @@ const (
 	AttackRangeSiege  int32 = 690
 )
 
+// Resistance values distinguish flagbearers from melee creeps.
 const (
 	MagicalResistanceMelee      float32 = 0
 	MagicalResistanceRanged     float32 = 0
@@ -79,6 +85,7 @@ const (
 	MagicalResistanceSiege      float32 = 80
 )
 
+// Creep kinds used in the analysis output.
 const (
 	KindFlagbearer = "flagbearer"
 	KindMelee      = "melee"
@@ -156,6 +163,7 @@ func KindFromTargetName(targetName string) string {
 	}
 }
 
+// GetCreepLane identifies the lane for a creep.
 func GetCreepLane(entityName string) string {
 	if strings.Contains(entityName, "_mid_") {
 		return "mid"

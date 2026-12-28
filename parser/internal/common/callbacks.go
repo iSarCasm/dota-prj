@@ -1,3 +1,4 @@
+// Package common shares replay state and callbacks across handlers.
 package common
 
 import (

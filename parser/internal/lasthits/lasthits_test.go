@@ -1,12 +1,11 @@
 package lasthits
 
 import (
+	"dota2/internal/creeps"
+	"dota2/internal/timeandpauses"
 	"testing"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/creeps"
-	"dota2/internal/timeandpauses"
 )
 
 const (
@@ -63,7 +62,7 @@ func updateCreepHealth(h *Handler, idx int32, health int32, op manta.EntityOp, t
 
 func heroDamageCreepCombatLog(h *Handler, creepName string, tick uint32, health, damage int32) {
 	h.pendingHeroDamageLogs = append(h.pendingHeroDamageLogs, pendingCLogCreepEvent{
-		id: h.GetNextUniqueId(), creepName: creepName, tick: tick, health: health, damage: damage,
+		id: h.allocateID(), creepName: creepName, tick: tick, health: health, damage: damage,
 	})
 }
 
@@ -496,7 +495,7 @@ func correlateThreeMatchingCreeps(h *Handler, creepA, creepB, creepC int32) uint
 	return h.creepTracks[creepA].conflictGroupID
 }
 
-func assertThreeCreepsInConflictGroup(t *testing.T, h *Handler, creepA, creepB, creepC int32, groupID uint64, wantRemaining int) {
+func assertThreeCreepsInConflictGroup(t *testing.T, h *Handler, _, creepB, creepC int32, groupID uint64, wantRemaining int) {
 	t.Helper()
 	if groupID == 0 {
 		t.Fatal("expected conflict group")

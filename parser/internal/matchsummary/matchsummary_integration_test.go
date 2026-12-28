@@ -1,6 +1,8 @@
 package matchsummary
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/timeandpauses"
 	"io"
 	"log"
 	"os"
@@ -8,9 +10,6 @@ import (
 	"testing"
 
 	"github.com/dotabuff/manta"
-
-	"dota2/internal/common"
-	"dota2/internal/timeandpauses"
 )
 
 func parseReplay(t *testing.T, p *manta.Parser) {

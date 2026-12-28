@@ -1,3 +1,4 @@
+// Package slicesx provides slice utilities for replay analysis.
 package slicesx
 
 // Unique returns in with duplicate elements removed, preserving first-seen order.

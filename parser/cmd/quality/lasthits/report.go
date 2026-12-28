@@ -1,13 +1,12 @@
 package main
 
 import (
+	"dota2/internal/lasthits"
 	"fmt"
 	"io"
 	"sort"
 	"strings"
 	"time"
-
-	"dota2/internal/lasthits"
 )
 
 func evaluateCase(c qualityCase, misses []lasthits.Event) caseResult {
