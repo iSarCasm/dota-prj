@@ -1,8 +1,30 @@
 # Omakase Ruby styling for Rails
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 
-# Overwrite or add rules to create your own house style
-#
-# # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
-# Layout/SpaceInsideArrayLiteralBrackets:
-#   Enabled: false
+plugins:
+  - rubocop-minitest
+  - rubocop-capybara
+
+AllCops:
+  NewCops: enable
+
+# Controller tests check several parts of a single response.
+Minitest/MultipleAssertions:
+  Max: 6
+
+# Project size and parameter limits for application code.
+Metrics/ClassLength:
+  Enabled: true
+  Include: ["app/**/*.rb", "lib/**/*.rb"]
+  Max: 200
+
+Metrics/MethodLength:
+  Enabled: true
+  Include: ["app/**/*.rb", "lib/**/*.rb"]
+  Max: 15
+
+Metrics/ParameterLists:
+  Enabled: true
+  Include: ["app/**/*.rb", "lib/**/*.rb"]
+  CountKeywordArgs: true
+  Max: 4

@@ -3,6 +3,7 @@ require "test_helper"
 class WaitlistSignupTest < ActiveSupport::TestCase
   test "normalizes email" do
     signup = WaitlistSignup.create!(email: "  Player@Example.COM ")
+
     assert_equal "player@example.com", signup.email
   end
 

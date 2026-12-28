@@ -18,8 +18,9 @@ class MatchesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "defaults to the signed-in player's slot and ignores invalid selections" do
-    [nil, 99].each do |slot|
+    [ nil, 99 ].each do |slot|
       get match_path(123, slot: slot)
+
       assert_response :success
       assert_select "select[name=slot] option", count: 2
       assert_select "option[selected][value='128']", "Axe"
@@ -30,6 +31,7 @@ class MatchesControllerTest < ActionDispatch::IntegrationTest
 
   test "anonymous slot switches stats and report without changing playerid" do
     get match_path(123, slot: 0, playerid: 456)
+
     assert_response :success
     assert_select "option[selected][value='0']", "Anti-Mage"
     assert_select "input[name=playerid][value='456']"
@@ -41,8 +43,10 @@ class MatchesControllerTest < ActionDispatch::IntegrationTest
   test "legacy reports only appear for the matching hero" do
     @match.update!(output: { heroName: "Axe", marker: "legacy_report" })
     get match_path(123)
+
     assert_includes response.body, "legacy_report"
     get match_path(123, slot: 0)
+
     assert_not_includes response.body, "legacy_report"
   end
 end
