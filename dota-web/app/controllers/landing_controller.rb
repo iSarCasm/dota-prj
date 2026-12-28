@@ -9,21 +9,16 @@ class LandingController < ApplicationController
   def create
     @waitlist_signup = WaitlistSignup.new(waitlist_signup_params)
 
-    if @waitlist_signup.save
-      @joined = true
-      respond_to do |format|
-        format.turbo_stream
-        format.html { redirect_to root_path(joined: 1) }
-      end
-    elsif email_already_joined?
-      @joined = true
+    unless @waitlist_signup.save
+      return render :index, status: :unprocessable_entity unless email_already_joined?
+
       @waitlist_signup = WaitlistSignup.new
-      respond_to do |format|
-        format.turbo_stream { render :create }
-        format.html { redirect_to root_path(joined: 1) }
-      end
-    else
-      render :index, status: :unprocessable_entity
+    end
+
+    @joined = true
+    respond_to do |format|
+      format.turbo_stream { render :create }
+      format.html { redirect_to root_path(joined: 1) }
     end
   end
 

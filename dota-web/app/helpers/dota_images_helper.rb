@@ -19,11 +19,7 @@ module DotaImagesHelper
     return nil if display_name.blank?
 
     name = display_name.to_s.strip
-    candidates = [
-      name,
-      name.tr("’", "'"),
-      name.tr("'", "’")
-    ].uniq
+    candidates = [ name, name.tr("’", "'"), name.tr("'", "’") ].uniq
 
     folders.each do |folder|
       candidates.each do |candidate|

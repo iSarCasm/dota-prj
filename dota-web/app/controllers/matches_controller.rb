@@ -6,32 +6,50 @@ class MatchesController < ApplicationController
 
     steam_id = steam64id_for(params[:playerid]) || current_user.steam_id
 
-    matches =
-      begin
-        api.get_player_matches(account_id: steam_id)
-      rescue StandardError => e
-        Rails.logger.error("[MatchesController#index] OpenDotaApi error: #{e.class}: #{e.message}")
-        flash.now[:alert] = "Could not load matches from OpenDota."
-        []
-      end
-
-    @matches = matches.map do |m|
-      hero = hero_for_id(m["hero_id"])
-      {
-        id: m["match_id"],
-        hero_name: hero&.dig("localized_name") || "Unknown",
-        hero_img: hero&.dig("img"),
-        start_time: m["start_time"],
-        duration_seconds: m["duration"],
-        duration: format_duration(m["duration"]),
-        result: match_result_label(radiant_win: m["radiant_win"], player_slot: m["player_slot"]),
-        kda: format_kda(kills: m["kills"], deaths: m["deaths"], assists: m["assists"])
-      }
-    end
+    @matches = player_matches(api, steam_id).map { |match| match_row(match) }
   end
 
   def analyze
     match_id = params[:id].to_s
+    dota_match = start_analysis(match_id)
+    respond_to_analysis(match_id, dota_match)
+  end
+
+  def show
+    @match_details = fetch_match_details(OpenDotaApi.new)
+    return if @match_details.blank?
+
+    @dota_match = DotaMatch.where(match_id: params[:id]).order(created_at: :desc).first
+    load_players(steam64id_for(params[:playerid]) || current_user.steam_id)
+    @match_summary = match_summary
+    @player_summary = player_summary
+  end
+
+  private
+
+  def player_matches(api, steam_id)
+    api.get_player_matches(account_id: steam_id)
+  rescue StandardError => e
+    Rails.logger.error("[MatchesController#index] OpenDotaApi error: #{e.class}: #{e.message}")
+    flash.now[:alert] = "Could not load matches from OpenDota."
+    []
+  end
+
+  def match_row(m)
+    hero = hero_for_id(m["hero_id"])
+    {
+      id: m["match_id"],
+      hero_name: hero&.dig("localized_name") || "Unknown",
+      hero_img: hero&.dig("img"),
+      start_time: m["start_time"],
+      duration_seconds: m["duration"],
+      duration: format_duration(m["duration"]),
+      result: match_result_label(radiant_win: m["radiant_win"], player_slot: m["player_slot"]),
+      kda: format_kda(kills: m["kills"], deaths: m["deaths"], assists: m["assists"])
+    }
+  end
+
+  def start_analysis(match_id)
     steam_id = steam64id_for(params[:playerid]) || current_user.steam_id
     account_id_32 = OpenDotaApi.steam64id_to_32id(steam64id: steam_id).to_s
     dota_match = DotaMatch.find_by(match_id: match_id)
@@ -41,7 +59,10 @@ class MatchesController < ApplicationController
       dota_match.update(players: [ account_id_32 ], status: "init")
     end
     MatchAnalysisJob.perform_later(dota_match.id)
+    dota_match
+  end
 
+  def respond_to_analysis(match_id, dota_match)
     respond_to do |format|
       format.turbo_stream do
         render turbo_stream: turbo_stream.update(
@@ -57,24 +78,15 @@ class MatchesController < ApplicationController
     end
   end
 
-  def show
-    api = OpenDotaApi.new
+  def fetch_match_details(api)
+    api.get_match_details(match_id: params[:id])
+  rescue StandardError => e
+    Rails.logger.error("[MatchesController#show] OpenDotaApi error: #{e.class}: #{e.message}")
+    flash.now[:alert] = "Could not load match details from OpenDota."
+    nil
+  end
 
-    steam_id = steam64id_for(params[:playerid]) || current_user.steam_id
-
-    @match_details =
-      begin
-        api.get_match_details(match_id: params[:id])
-      rescue StandardError => e
-        Rails.logger.error("[MatchesController#show] OpenDotaApi error: #{e.class}: #{e.message}")
-        flash.now[:alert] = "Could not load match details from OpenDota."
-        nil
-      end
-
-    return if @match_details.blank?
-
-    @dota_match = DotaMatch.where(match_id: params[:id]).order(created_at: :desc).first
-
+  def load_players(steam_id)
     my_account_id32 = OpenDotaApi.steam64id_to_32id(steam64id: steam_id)
     players = Array(@match_details["players"])
     @hero_options = players.map do |player|
@@ -87,9 +99,11 @@ class MatchesController < ApplicationController
 
     @radiant_players = players.select { |p| player_radiant?(p) }
     @dire_players = players.reject { |p| player_radiant?(p) }
+  end
 
+  def match_summary
     hero = hero_for_id(@selected_player&.dig("hero_id"))
-    @match_summary = {
+    match_metadata.merge(
       id: @match_details["match_id"] || params[:id].to_i,
       duration_seconds: @match_details["duration"],
       duration: format_duration(@match_details["duration"]),
@@ -97,32 +111,34 @@ class MatchesController < ApplicationController
       radiant_win: @match_details["radiant_win"],
       radiant_score: @match_details["radiant_score"],
       dire_score: @match_details["dire_score"],
+      hero_name: hero&.dig("localized_name"),
+      hero_img: hero&.dig("img")
+    )
+  end
+
+  def match_metadata
+    {
       game_mode: mode_for_id(@match_details["game_mode"])&.dig("name"),
       lobby_type: lobby_for_id(@match_details["lobby_type"])&.dig("name"),
       region: region_for_id(@match_details["region"]),
-      patch: patch_for_id(@match_details["patch"])&.dig("name"),
-      hero_name: hero&.dig("localized_name"),
-      hero_img: hero&.dig("img")
+      patch: patch_for_id(@match_details["patch"])&.dig("name")
     }
-
-    @player_summary =
-      if @selected_player.present?
-        {
-          kda: format_kda(kills: @selected_player["kills"], deaths: @selected_player["deaths"], assists: @selected_player["assists"]),
-          gpm: @selected_player["gold_per_min"],
-          xpm: @selected_player["xp_per_min"],
-          hero_damage: @selected_player["hero_damage"],
-          tower_damage: @selected_player["tower_damage"],
-          last_hits: @selected_player["last_hits"],
-          denies: @selected_player["denies"],
-          items: player_items(@selected_player)
-        }
-      else
-        {}
-      end
   end
 
-  private
+  def player_summary
+    return {} if @selected_player.blank?
+
+    {
+      kda: format_kda(kills: @selected_player["kills"], deaths: @selected_player["deaths"], assists: @selected_player["assists"]),
+      gpm: @selected_player["gold_per_min"],
+      xpm: @selected_player["xp_per_min"],
+      hero_damage: @selected_player["hero_damage"],
+      tower_damage: @selected_player["tower_damage"],
+      last_hits: @selected_player["last_hits"],
+      denies: @selected_player["denies"],
+      items: player_items(@selected_player)
+    }
+  end
 
   def constants
     Rails.configuration.x.constants
@@ -200,19 +216,10 @@ class MatchesController < ApplicationController
   end
 
   def player_items(player)
-    item_ids = [
-      player["item_0"],
-      player["item_1"],
-      player["item_2"],
-      player["item_3"],
-      player["item_4"],
-      player["item_5"],
-      player["backpack_0"],
-      player["backpack_1"],
-      player["backpack_2"],
-      player["item_neutral"],
-      player["item_neutral2"]
-    ].compact
+    item_ids = player.values_at(
+      "item_0", "item_1", "item_2", "item_3", "item_4", "item_5",
+      "backpack_0", "backpack_1", "backpack_2", "item_neutral", "item_neutral2"
+    ).compact
 
     item_ids.map do |id|
       item = item_for_id(id)
