@@ -1,8 +1,11 @@
-.PHONY: ci ci-go ci-rails integration ci-full ci-security ci-rails-security ci-rubocop ci-rails-test brakeman gem-audit ci-go-test
+.PHONY: ci ci-go ci-rails integration ci-full ci-security ci-rails-security ci-rubocop ci-rails-test brakeman gem-audit ci-go-lint ci-go-test
 
 ci: ci-go ci-rails
 
-ci-go: ci-go-test
+ci-go: ci-go-test ci-go-lint
+
+ci-go-lint:
+	golangci-lint run ./parser/...
 
 ci-go-test:
 	@files=$$(gofmt -l parser) || exit 1; if test -n "$$files"; then echo "Run gofmt -w on:"; echo "$$files"; exit 1; fi
