@@ -82,18 +82,19 @@ func formatWindow(from, to float32) string {
 	return formatGameClock(from) + "-" + formatGameClock(to)
 }
 
-func writeReport(w io.Writer, results []caseResult, elapsed time.Duration) {
+func writeReport(w io.Writer, results []caseResult, elapsed time.Duration) error {
+	var buf []byte
 	const width = 78
 
-	fmt.Fprintln(w, strings.Repeat("=", width))
-	fmt.Fprintln(w, "  Missed Last-Hit Quality Report")
-	fmt.Fprintln(w, strings.Repeat("=", width))
-	fmt.Fprintln(w)
+	buf = fmt.Appendln(buf, strings.Repeat("=", width))
+	buf = fmt.Appendln(buf, "  Missed Last-Hit Quality Report")
+	buf = fmt.Appendln(buf, strings.Repeat("=", width))
+	buf = fmt.Appendln(buf)
 
 	for _, r := range results {
 		c := r.Case
 		if r.Pass {
-			fmt.Fprintf(w, "  ✓  %s  %s  %s\n",
+			buf = fmt.Appendf(buf, "  ✓  %s  %s  %s\n",
 				c.ReplayHero.Replay.ID, c.ReplayHero.Hero, formatWindow(c.From, c.To))
 			continue
 		}
@@ -102,66 +103,74 @@ func writeReport(w io.Writer, results []caseResult, elapsed time.Duration) {
 		if !c.ExpectMiss {
 			mark = "✗ FP"
 		}
-		fmt.Fprintf(w, "  %s  %s\n", mark, c.Label)
-		fmt.Fprintf(w, "       replay: %s   skill: %s   hero: %s   role: %s   tags: %s\n",
+		buf = fmt.Appendf(buf, "  %s  %s\n", mark, c.Label)
+		buf = fmt.Appendf(buf, "       replay: %s   skill: %s   hero: %s   role: %s   tags: %s\n",
 			c.ReplayHero.Replay.ID, c.ReplayHero.Replay.SkillLevel.Label(),
 			c.ReplayHero.Hero, c.ReplayHero.Role.Label(), formatTags(c.Tags))
 		if c.Description != "" {
-			fmt.Fprintf(w, "       %s\n", c.Description)
+			buf = fmt.Appendf(buf, "       %s\n", c.Description)
 		}
-		fmt.Fprintf(w, "       window: %s   target: %s\n", formatWindow(c.From, c.To), c.CreepContains)
-		fmt.Fprintf(w, "       expect: %-16s  actual: %s\n", expectedLabel(c.ExpectMiss), r.Detail)
-		fmt.Fprintln(w)
+		buf = fmt.Appendf(buf, "       window: %s   target: %s\n", formatWindow(c.From, c.To), c.CreepContains)
+		buf = fmt.Appendf(buf, "       expect: %-16s  actual: %s\n", expectedLabel(c.ExpectMiss), r.Detail)
+		buf = fmt.Appendln(buf)
 	}
 
+	buf = appendSummary(buf, results, elapsed)
+	_, err := w.Write(buf)
+	return err
+}
+
+func appendSummary(buf []byte, results []caseResult, elapsed time.Duration) []byte {
+	const width = 78
 	totals, groupBuckets, tagBuckets, tagPairBuckets, skillBuckets := summarize(results)
 
-	fmt.Fprintln(w, strings.Repeat("=", width))
-	fmt.Fprintln(w, "  Summary")
-	fmt.Fprintln(w, strings.Repeat("-", width))
-	fmt.Fprintln(w, "  By replay and hero:")
+	buf = fmt.Appendln(buf, strings.Repeat("=", width))
+	buf = fmt.Appendln(buf, "  Summary")
+	buf = fmt.Appendln(buf, strings.Repeat("-", width))
+	buf = fmt.Appendln(buf, "  By replay and hero:")
 	for _, line := range formatGroupLines(groupBuckets) {
-		fmt.Fprintf(w, "    %s\n", line)
+		buf = fmt.Appendf(buf, "    %s\n", line)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "  By skill:")
+	buf = fmt.Appendln(buf)
+	buf = fmt.Appendln(buf, "  By skill:")
 	for _, line := range formatSkillLines(skillBuckets) {
-		fmt.Fprintf(w, "    %s\n", line)
+		buf = fmt.Appendf(buf, "    %s\n", line)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "  By role and tag:")
+	buf = fmt.Appendln(buf)
+	buf = fmt.Appendln(buf, "  By role and tag:")
 	for _, line := range formatTagBucketLines(tagBuckets) {
-		fmt.Fprintf(w, "    %s\n", line)
+		buf = fmt.Appendf(buf, "    %s\n", line)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "  By role and tag pair:")
+	buf = fmt.Appendln(buf)
+	buf = fmt.Appendln(buf, "  By role and tag pair:")
 	for _, line := range formatTagPairBucketLines(tagPairBuckets) {
-		fmt.Fprintf(w, "    %s\n", line)
+		buf = fmt.Appendf(buf, "    %s\n", line)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintf(w, "  Total cases passed: %d/%d\n", totals.Passed, totals.Total)
-	fmt.Fprintf(w, "  False positives:    %d  (unexpected miss)\n", totals.FP)
-	fmt.Fprintf(w, "  False negatives:    %d  (expected miss not found)\n", totals.FN)
+	buf = fmt.Appendln(buf)
+	buf = fmt.Appendf(buf, "  Total cases passed: %d/%d\n", totals.Passed, totals.Total)
+	buf = fmt.Appendf(buf, "  False positives:    %d  (unexpected miss)\n", totals.FP)
+	buf = fmt.Appendf(buf, "  False negatives:    %d  (expected miss not found)\n", totals.FN)
 	if acc, ok := totals.accuracy(); ok {
-		fmt.Fprintf(w, "  Accuracy:           %.1f%%\n", acc*100)
+		buf = fmt.Appendf(buf, "  Accuracy:           %.1f%%\n", acc*100)
 	}
 	if fpr, ok := totals.fpr(); ok {
-		fmt.Fprintf(w, "  FPR:                %.1f%%\n", fpr*100)
+		buf = fmt.Appendf(buf, "  FPR:                %.1f%%\n", fpr*100)
 	} else {
-		fmt.Fprintln(w, "  FPR:                n/a")
+		buf = fmt.Appendln(buf, "  FPR:                n/a")
 	}
 	if fnr, ok := totals.fnr(); ok {
-		fmt.Fprintf(w, "  FNR:                %.1f%%\n", fnr*100)
+		buf = fmt.Appendf(buf, "  FNR:                %.1f%%\n", fnr*100)
 	} else {
-		fmt.Fprintln(w, "  FNR:                n/a")
+		buf = fmt.Appendln(buf, "  FNR:                n/a")
 	}
 	if tpr, ok := totals.tpr(); ok {
-		fmt.Fprintf(w, "  TPR:                %.1f%%\n", tpr*100)
+		buf = fmt.Appendf(buf, "  TPR:                %.1f%%\n", tpr*100)
 	} else {
-		fmt.Fprintln(w, "  TPR:                n/a")
+		buf = fmt.Appendln(buf, "  TPR:                n/a")
 	}
-	fmt.Fprintf(w, "  Elapsed:            %s\n", elapsed.Round(time.Millisecond))
-	fmt.Fprintln(w, strings.Repeat("=", width))
+	buf = fmt.Appendf(buf, "  Elapsed:            %s\n", elapsed.Round(time.Millisecond))
+	buf = fmt.Appendln(buf, strings.Repeat("=", width))
+	return buf
 }
 
 func addResult(stat bucketStat, r caseResult) bucketStat {

@@ -55,7 +55,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	writeReport(os.Stdout, results, time.Since(start))
+	if err := writeReport(os.Stdout, results, time.Since(start)); err != nil {
+		log.Fatal(err)
+	}
 }
 
 type caseFilter struct {
@@ -68,24 +70,10 @@ type caseFilter struct {
 }
 
 func filterQualityCases(cases []qualityCase, f caseFilter) ([]qualityCase, error) {
-	var fromSec, toSec float32
-	var err error
-	if f.From != "" {
-		fromSec, err = parseFilterClock(f.From)
-		if err != nil {
-			return nil, fmt.Errorf("-from: %w", err)
-		}
+	fromSec, toSec, err := f.bounds()
+	if err != nil {
+		return nil, err
 	}
-	if f.To != "" {
-		toSec, err = parseFilterClock(f.To)
-		if err != nil {
-			return nil, fmt.Errorf("-to: %w", err)
-		}
-	}
-	if f.From != "" && f.To != "" && fromSec > toSec {
-		return nil, fmt.Errorf("-from (%s) is after -to (%s)", f.From, f.To)
-	}
-
 	heroNeedle := strings.ToLower(strings.TrimSpace(f.Hero))
 	labelNeedle := strings.ToLower(strings.TrimSpace(f.Label))
 	tagNeedle := CaseTag(strings.TrimSpace(f.Tag))
@@ -104,19 +92,8 @@ func filterQualityCases(cases []qualityCase, f caseFilter) ([]qualityCase, error
 		if tagNeedle != "" && !hasAllTags(c.Tags, tagNeedle) {
 			continue
 		}
-		if f.From != "" || f.To != "" {
-			if f.From != "" && f.To != "" {
-				// both bounds: case window must lie inside [from, to]
-				if c.From < fromSec || c.To > toSec {
-					continue
-				}
-			} else if f.From != "" {
-				if c.To < fromSec {
-					continue
-				}
-			} else if c.From > toSec {
-				continue
-			}
+		if !f.matchesWindow(c, fromSec, toSec) {
+			continue
 		}
 		out = append(out, c)
 	}
@@ -124,6 +101,42 @@ func filterQualityCases(cases []qualityCase, f caseFilter) ([]qualityCase, error
 }
 
 // parseFilterClock accepts "M:SS", "M:SS.ss", or plain seconds.
+func (f caseFilter) bounds() (float32, float32, error) {
+	var fromSec, toSec float32
+	var err error
+	if f.From != "" {
+		fromSec, err = parseFilterClock(f.From)
+		if err != nil {
+			return 0, 0, fmt.Errorf("-from: %w", err)
+		}
+	}
+	if f.To != "" {
+		toSec, err = parseFilterClock(f.To)
+		if err != nil {
+			return 0, 0, fmt.Errorf("-to: %w", err)
+		}
+	}
+	if f.From != "" && f.To != "" && fromSec > toSec {
+		return 0, 0, fmt.Errorf("-from (%s) is after -to (%s)", f.From, f.To)
+	}
+
+	return fromSec, toSec, nil
+}
+
+func (f caseFilter) matchesWindow(c qualityCase, from, to float32) bool {
+	// Two bounds require containment. A single bound allows overlapping cases.
+	switch {
+	case f.From != "" && f.To != "":
+		return c.From >= from && c.To <= to
+	case f.From != "":
+		return c.To >= from
+	case f.To != "":
+		return c.From <= to
+	default:
+		return true
+	}
+}
+
 func parseFilterClock(s string) (float32, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -209,7 +222,7 @@ func parseMissedEvents(heroName, replayPath string, until float32) ([]lasthits.E
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	p, err := manta.NewStreamParser(f)
 	if err != nil {
