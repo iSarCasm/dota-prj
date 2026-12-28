@@ -188,84 +188,75 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 			p.Stop()
 			return nil
 		}
-		if h.gameStartTime == 0 {
-			if v, ok := e.GetFloat32("m_flGameStartTime"); ok {
-				if v != 0 {
-					h.gameStartTime = v
-					log.Printf("timeandpauses: gameStartTime set to %.3f (current tick time: %.3f)", h.gameStartTime, h.CurrentTickTime())
-					if h.preGameStart != 0 {
-						expected := h.preGameStart + preGameOffsetSeconds
-						if float32(math.Abs(float64(h.gameStartTime-expected))) > gameStartEpsilon {
-							log.Printf("WARNING timeandpauses: gameStartTime mismatch: got=%.3f expected=%.3f (preGameStartTime + %.0f)",
-								h.gameStartTime, expected, preGameOffsetSeconds)
-						}
-					}
-				}
-			} else if v, ok := e.GetFloat32("m_pGameRules.m_flGameStartTime"); ok {
-				if v != 0 {
-					h.gameStartTime = v
-					log.Printf("timeandpauses: gameStartTime set to %.3f (current tick time: %.3f)", h.gameStartTime, h.CurrentTickTime())
-					if h.preGameStart != 0 {
-						expected := h.preGameStart + preGameOffsetSeconds
-						if float32(math.Abs(float64(h.gameStartTime-expected))) > gameStartEpsilon {
-							log.Printf("WARNING timeandpauses: gameStartTime mismatch: got=%.3f expected=%.3f (preGameStartTime + %.0f)",
-								h.gameStartTime, expected, preGameOffsetSeconds)
-						}
-					}
-				}
+		h.updateGameBounds(e)
+		return h.updatePause(e, entityTime)
+	})
+}
+
+// Replays expose game rules either directly or under m_pGameRules.
+func ruleTime(e *manta.Entity, key string) float32 {
+	if v, ok := e.GetFloat32(key); ok {
+		return v
+	}
+	v, _ := e.GetFloat32("m_pGameRules." + key)
+	return v
+}
+
+func (h *Handler) updateGameBounds(e *manta.Entity) {
+	if h.gameStartTime == 0 {
+		if v := ruleTime(e, "m_flGameStartTime"); v != 0 {
+			h.gameStartTime = v
+			log.Printf("timeandpauses: gameStartTime set to %.3f (current tick time: %.3f)", v, h.CurrentTickTime())
+			expected := h.preGameStart + preGameOffsetSeconds
+			if h.preGameStart != 0 && float32(math.Abs(float64(v-expected))) > gameStartEpsilon {
+				log.Printf("WARNING timeandpauses: gameStartTime mismatch: got=%.3f expected=%.3f (preGameStartTime + %.0f)", v, expected, preGameOffsetSeconds)
 			}
 		}
-		if !h.isGameEnded {
-			if v, ok := e.GetFloat32("m_flGameEndTime"); ok {
-				if v > 0 {
-					h.gameEndTime = v
-					h.isGameEnded = true
-					log.Printf("timeandpauses: gameEndTime set to %.3f", h.gameEndTime)
-				}
-			} else if v, ok := e.GetFloat32("m_pGameRules.m_flGameEndTime"); ok {
-				if v > 0 {
-					h.gameEndTime = v
-					h.isGameEnded = true
-					log.Printf("timeandpauses: gameEndTime set to %.3f", h.gameEndTime)
-				}
-			}
+	}
+	if !h.isGameEnded {
+		if v := ruleTime(e, "m_flGameEndTime"); v > 0 {
+			h.gameEndTime = v
+			h.isGameEnded = true
+			log.Printf("timeandpauses: gameEndTime set to %.3f", v)
 		}
+	}
+}
 
-		paused, ok := e.GetBool("m_bGamePaused")
-		if !ok {
-			paused, ok = e.GetBool("m_pGameRules.m_bGamePaused")
-		}
-		if !ok {
-			return nil
-		}
+func (h *Handler) updatePause(e *manta.Entity, entityTime float32) error {
+	paused, ok := e.GetBool("m_bGamePaused")
+	if !ok {
+		paused, ok = e.GetBool("m_pGameRules.m_bGamePaused")
+	}
+	if !ok {
+		return nil
+	}
 
-		if !h.seenState {
-			h.seenState = true
-			h.isPaused = paused
-			if paused {
-				h.currentPauseAt = entityTime
-			}
-			return nil
-		}
-
-		if paused == h.isPaused {
-			return nil
-		}
-
+	if !h.seenState {
+		h.seenState = true
+		h.isPaused = paused
 		if paused {
-			h.isPaused = true
 			h.currentPauseAt = entityTime
-			return nil
-		}
-
-		h.isPaused = false
-		interval := Interval{Start: h.currentPauseAt, End: entityTime}
-		h.intervals = append(h.intervals, interval)
-		if interval.End > interval.Start {
-			h.totalPauseTime += interval.End - interval.Start
 		}
 		return nil
-	})
+	}
+
+	if paused == h.isPaused {
+		return nil
+	}
+
+	if paused {
+		h.isPaused = true
+		h.currentPauseAt = entityTime
+		return nil
+	}
+
+	h.isPaused = false
+	interval := Interval{Start: h.currentPauseAt, End: entityTime}
+	h.intervals = append(h.intervals, interval)
+	if interval.End > interval.Start {
+		h.totalPauseTime += interval.End - interval.Start
+	}
+	return nil
 }
 
 // Output returns the game clock for the replay report.
