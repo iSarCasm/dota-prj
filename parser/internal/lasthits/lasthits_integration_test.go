@@ -33,6 +33,9 @@ func parseReplay(t *testing.T, p *manta.Parser) {
 
 // replayPath resolves a match replay from DOTA_REPLAYS_DIR or repo-root dota-replays/.
 func replayPath(t *testing.T, matchID string) string {
+	if testing.Short() {
+		t.Skip("skipping replay in short mode")
+	}
 	t.Helper()
 
 	name := matchID + ".dem"
