@@ -63,28 +63,7 @@ func registerPlayers(p *manta.Parser, players []*Handler) {
 	for _, player := range players {
 		byClass[player.heroClass] = player
 	}
-	// Entity: keep m_iManaCost by combat-log-style name (derived from entity class) so combat log lookup matches
-	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
-		if e == nil {
-			return nil
-		}
-		cn := e.GetClassName()
-		if cn == "" {
-			return nil
-		}
-		if !strings.HasPrefix(cn, "CDOTA_Ability_") && !strings.HasPrefix(cn, "CDOTA_Item_") {
-			return nil
-		}
-		manaCost, ok := e.GetInt32("m_iManaCost")
-		if !ok {
-			return nil
-		}
-		key := common.EntityClassToCombatLogName(cn)
-		if key != "" {
-			costs[key] = manaCost
-		}
-		return nil
-	})
+	registerManaCosts(p, costs)
 
 	// Combat log: record one Usage per use with mana cost at this moment (from latest entity state)
 	p.Callbacks.OnCMsgDOTACombatLogEntry(func(m *dota.CMsgDOTACombatLogEntry) error {
@@ -126,6 +105,31 @@ func registerPlayers(p *manta.Parser, players []*Handler) {
 			Type:        usageType,
 			ManaCost:    manaCost,
 		})
+		return nil
+	})
+}
+
+func registerManaCosts(p *manta.Parser, costs map[string]int32) {
+	// Entity: keep m_iManaCost by combat-log-style name (derived from entity class) so combat log lookup matches
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
+		if e == nil {
+			return nil
+		}
+		cn := e.GetClassName()
+		if cn == "" {
+			return nil
+		}
+		if !strings.HasPrefix(cn, "CDOTA_Ability_") && !strings.HasPrefix(cn, "CDOTA_Item_") {
+			return nil
+		}
+		manaCost, ok := e.GetInt32("m_iManaCost")
+		if !ok {
+			return nil
+		}
+		key := common.EntityClassToCombatLogName(cn)
+		if key != "" {
+			costs[key] = manaCost
+		}
 		return nil
 	})
 }
