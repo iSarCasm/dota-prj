@@ -1,0 +1,20 @@
+name: Semgrep
+on:
+  pull_request:
+    paths: ['parser/**', 'dota-web/**', 'Makefile', '.github/workflows/semgrep.yml']
+  push:
+    branches: [main]
+    paths: ['parser/**', 'dota-web/**', 'Makefile', '.github/workflows/semgrep.yml']
+permissions:
+  contents: read
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install semgrep==1.190.0
+      - run: make ci-semgrep
