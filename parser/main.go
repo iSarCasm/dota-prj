@@ -47,19 +47,21 @@ func main() {
 		log.Fatalf("mkdir output dir: %v", err)
 	}
 
-	parseMatch(matchID, replayPath, outputDir, heroes, multi)
+	if err := parseMatch(matchID, replayPath, outputDir, heroes, multi); err != nil {
+		log.Fatal(err)
+	}
 }
 
-func parseMatch(matchID, replayPath, outputDir string, heroes []string, multi bool) {
+func parseMatch(matchID, replayPath, outputDir string, heroes []string, multi bool) error {
 	f, err := os.Open(replayPath)
 	if err != nil {
-		log.Fatalf("open replay: %v", err)
+		return fmt.Errorf("open replay: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 
 	p, err := manta.NewStreamParser(f)
 	if err != nil {
-		log.Fatalf("NewStreamParser: %v", err)
+		return fmt.Errorf("NewStreamParser: %w", err)
 	}
 
 	ctx := &common.ParseContext{
@@ -72,9 +74,12 @@ func parseMatch(matchID, replayPath, outputDir string, heroes []string, multi bo
 	// Common callbacks (must run first)
 	views := make(map[string]*perspective)
 	registerMetadata(p, ctx, views)
-	clock := registerHandlers(p, ctx, views, heroes)
+	clock, err := registerHandlers(p, ctx, views, heroes)
+	if err != nil {
+		return err
+	}
 	if err := p.Start(); err != nil && err != io.EOF {
-		log.Fatalf("parse error: %v", err)
+		return fmt.Errorf("parse error: %w", err)
 	}
 
 	shared := clock.Output(ctx)
@@ -88,9 +93,10 @@ func parseMatch(matchID, replayPath, outputDir string, heroes []string, multi bo
 	}
 	path, err := saveJSONOutput(out, matchID, outputDir)
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("save report: %w", err)
 	}
 	log.Printf("Parse complete: match_id=%s -> %s", matchID, path)
+	return nil
 }
 
 func registerMetadata(p *manta.Parser, ctx *common.ParseContext, views map[string]*perspective) {
@@ -120,10 +126,10 @@ func registerMetadata(p *manta.Parser, ctx *common.ParseContext, views map[strin
 	})
 }
 
-func registerHandlers(p *manta.Parser, ctx *common.ParseContext, views map[string]*perspective, heroes []string) *timeandpauses.Handler {
+func registerHandlers(p *manta.Parser, ctx *common.ParseContext, views map[string]*perspective, heroes []string) (*timeandpauses.Handler, error) {
 	clock := timeandpauses.NewHandler()
 	if err := clock.Init(ctx); err != nil {
-		log.Fatal(err)
+		return nil, fmt.Errorf("initialize clock: %w", err)
 	}
 	clock.RegisterCallbacks(p, ctx)
 	ctx.Callbacks = &common.CallbackGroups{}
@@ -142,14 +148,14 @@ func registerHandlers(p *manta.Parser, ctx *common.ParseContext, views map[strin
 		views[name] = view
 		for _, h := range view.handlers {
 			if err := h.Init(&player); err != nil {
-				log.Fatal(err)
+				return nil, fmt.Errorf("initialize %T for %s: %w", h, name, err)
 			}
 			h.RegisterCallbacks(p, &player)
 		}
 	}
 	ctx.Callbacks.Register(p)
 
-	return clock
+	return clock, nil
 }
 
 type perspective struct {
@@ -186,7 +192,7 @@ func saveJSONOutput(out map[string]interface{}, matchID string, outputDir string
 	jsonPath := filepath.Join(outputDir, matchID+"_output.json")
 	outFile, err := os.Create(jsonPath)
 	if err != nil {
-		return "", fmt.Errorf("create output file: %v", err)
+		return "", fmt.Errorf("create output file: %w", err)
 	}
 
 	enc := json.NewEncoder(outFile)
@@ -194,7 +200,7 @@ func saveJSONOutput(out map[string]interface{}, matchID string, outputDir string
 	err = enc.Encode(out)
 	closeErr := outFile.Close()
 	if err != nil {
-		return "", fmt.Errorf("encode output: %v", err)
+		return "", fmt.Errorf("encode output: %w", err)
 	}
 	return jsonPath, closeErr
 }

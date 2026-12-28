@@ -49,3 +49,17 @@ func TestReplayHeroes(t *testing.T) {
 		}
 	}
 }
+
+func TestParseMatchRejectsInvalidReplay(t *testing.T) {
+	dir := t.TempDir()
+	replay := filepath.Join(dir, "invalid.dem")
+	if err := os.WriteFile(replay, []byte("invalid replay header"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := parseMatch("123", replay, dir, []string{"axe"}, false); err == nil {
+		t.Fatal("expected an invalid replay error")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "123_output.json")); !os.IsNotExist(err) {
+		t.Fatalf("expected no report, got stat error %v", err)
+	}
+}
