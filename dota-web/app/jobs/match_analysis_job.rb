@@ -137,7 +137,7 @@ class MatchAnalysisJob < ApplicationJob
 
   def run_parser(replay_path, dota_match, match_details)
     bin = File.expand_path(ENV.fetch("REPLAY_PARSER_BIN", PARSER_DIR.join("dota2")))
-    unless File.executable?(bin)
+    unless File.file?(bin) && File.executable?(bin)
       mark_error!(dota_match, "Parser binary not found or not executable: #{bin}")
       return
     end
@@ -157,8 +157,10 @@ class MatchAnalysisJob < ApplicationJob
 
     dota_match.update(status: "parsing")
     Rails.logger.info "[MatchAnalysisJob] running parser: #{bin} #{dota_match.match_id} #{replay_path} #{output_dir}"
+    # Only deployment configuration selects the executable. Pass replay data as separate arguments.
+    # nosemgrep: ruby.lang.security.dangerous-exec.dangerous-exec
     Open3.capture3(
-      bin,
+      [ bin, bin ],
       dota_match.match_id.to_s,
       replay_path,
       output_dir,

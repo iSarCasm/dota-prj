@@ -72,7 +72,8 @@ class MatchesController < ApplicationController
         )
       end
       format.html do
-        redirect_to match_path(match_id, playerid: params[:playerid], slot: params[:slot]),
+        destination = match_path(match_id, playerid: params[:playerid], slot: params[:slot])
+        redirect_to url_from(destination) || matches_path, allow_other_host: false,
                     notice: "Match analysis started for match #{match_id}."
       end
     end
