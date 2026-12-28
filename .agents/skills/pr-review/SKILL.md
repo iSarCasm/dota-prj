@@ -11,5 +11,12 @@ Read the PR, diff, surrounding code, and existing discussions. Post actionable i
 
 Push back on design decisions that hurt long-term maintainability or extensibility. Explain the concrete cost and suggest a better approach.
 
+## Before posting PASS
 
-If everything looks good post a review explaining your understanding of the changes and why you believe it looks good. Also give a final short summary for a human reviewer explaing things that changed and places where to look. Human should understand how architecture changed and where to look for those changes.
+After code review, independently run `make ci-full` including integration tests and repeat the parser comparison from AGENTS.md. Verify the published head and latest main, build both binaries and run each with identical inputs per `parser/BENCHMARK.md`. Report revisions, commands, replay, hero, rounds, CI outcome and median wall time, CPU and peak RSS with deltas for one and ten heroes. Repeat noisy or suspicious results before judging them.
+
+Only post PASS for the tested head when findings are resolved, all checks ran and passed, and there is no material performance regression. For failures or confirmed regressions, post evidence and reproduction steps on the PR, ask the implementing agent to fix them, then re-review and rerun. Report missing evidence as blocked. Recheck the head before posting.
+
+## Human walkthrough
+
+Explain what changed and why. For each key change, link directly to the relevant file and lines at the reviewed commit. Show a simple before/after example or pseudocode, immediately followed by a short, accurate excerpt from the linked implementation. End with a brief guide to the architecture and where human review matters most.
