@@ -194,17 +194,17 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 }
 
 // Replays expose game rules either directly or under m_pGameRules.
-func ruleTime(e *manta.Entity, key string) float32 {
+func ruleTime(e *manta.Entity, key, nestedKey string) float32 {
 	if v, ok := e.GetFloat32(key); ok {
 		return v
 	}
-	v, _ := e.GetFloat32("m_pGameRules." + key)
+	v, _ := e.GetFloat32(nestedKey)
 	return v
 }
 
 func (h *Handler) updateGameBounds(e *manta.Entity) {
 	if h.gameStartTime == 0 {
-		if v := ruleTime(e, "m_flGameStartTime"); v != 0 {
+		if v := ruleTime(e, "m_flGameStartTime", "m_pGameRules.m_flGameStartTime"); v != 0 {
 			h.gameStartTime = v
 			log.Printf("timeandpauses: gameStartTime set to %.3f (current tick time: %.3f)", v, h.CurrentTickTime())
 			expected := h.preGameStart + preGameOffsetSeconds
@@ -214,7 +214,7 @@ func (h *Handler) updateGameBounds(e *manta.Entity) {
 		}
 	}
 	if !h.isGameEnded {
-		if v := ruleTime(e, "m_flGameEndTime"); v > 0 {
+		if v := ruleTime(e, "m_flGameEndTime", "m_pGameRules.m_flGameEndTime"); v > 0 {
 			h.gameEndTime = v
 			h.isGameEnded = true
 			log.Printf("timeandpauses: gameEndTime set to %.3f", v)
