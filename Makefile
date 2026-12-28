@@ -16,7 +16,7 @@ ci-go-test:
 ci-security: ci-rails-security ci-semgrep
 
 ci-semgrep:
-	semgrep scan --config p/default --metrics=off --error parser dota-web
+	semgrep scan --config p/default --metrics=off --error parser dota-web .github
 
 ci-rails-security:
 	$(MAKE) -k brakeman gem-audit
