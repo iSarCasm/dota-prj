@@ -47,11 +47,15 @@ func main() {
 		log.Fatalf("mkdir output dir: %v", err)
 	}
 
+	parseMatch(matchID, replayPath, outputDir, heroes, multi)
+}
+
+func parseMatch(matchID, replayPath, outputDir string, heroes []string, multi bool) {
 	f, err := os.Open(replayPath)
 	if err != nil {
 		log.Fatalf("open replay: %v", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	p, err := manta.NewStreamParser(f)
 	if err != nil {
@@ -67,6 +71,29 @@ func main() {
 
 	// Common callbacks (must run first)
 	views := make(map[string]*perspective)
+	registerMetadata(p, ctx, views)
+	clock := registerHandlers(p, ctx, views, heroes)
+	if err := p.Start(); err != nil && err != io.EOF {
+		log.Fatalf("parse error: %v", err)
+	}
+
+	shared := clock.Output(ctx)
+	reports := make(map[string]map[string]any)
+	for name, view := range views {
+		reports[name] = view.output(shared)
+	}
+	out := map[string]any{"perspectives": reports}
+	if !multi {
+		out = reports[heroes[0]]
+	}
+	path, err := saveJSONOutput(out, matchID, outputDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("Parse complete: match_id=%s -> %s", matchID, path)
+}
+
+func registerMetadata(p *manta.Parser, ctx *common.ParseContext, views map[string]*perspective) {
 	p.Callbacks.OnCSVCMsg_ServerInfo(func(m *dota.CSVCMsg_ServerInfo) error {
 		if ti := m.GetTickInterval(); ti > 0 {
 			for _, view := range views {
@@ -91,7 +118,9 @@ func main() {
 		}
 		return nil
 	})
+}
 
+func registerHandlers(p *manta.Parser, ctx *common.ParseContext, views map[string]*perspective, heroes []string) *timeandpauses.Handler {
 	clock := timeandpauses.NewHandler()
 	if err := clock.Init(ctx); err != nil {
 		log.Fatal(err)
@@ -120,24 +149,7 @@ func main() {
 	}
 	ctx.Callbacks.Register(p)
 
-	if err := p.Start(); err != nil && err != io.EOF {
-		log.Fatalf("parse error: %v", err)
-	}
-
-	shared := clock.Output(ctx)
-	reports := make(map[string]map[string]any)
-	for name, view := range views {
-		reports[name] = view.output(shared)
-	}
-	out := map[string]any{"perspectives": reports}
-	if !multi {
-		out = reports[heroes[0]]
-	}
-	path, err := saveJSONOutput(out, matchID, outputDir)
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("Parse complete: match_id=%s -> %s", matchID, path)
+	return clock
 }
 
 type perspective struct {
@@ -172,16 +184,17 @@ func (v *perspective) output(shared map[string]any) map[string]any {
 
 func saveJSONOutput(out map[string]interface{}, matchID string, outputDir string) (string, error) {
 	jsonPath := filepath.Join(outputDir, matchID+"_output.json")
-	var outFile *os.File
 	outFile, err := os.Create(jsonPath)
 	if err != nil {
 		return "", fmt.Errorf("create output file: %v", err)
 	}
-	defer outFile.Close()
+
 	enc := json.NewEncoder(outFile)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
+	err = enc.Encode(out)
+	closeErr := outFile.Close()
+	if err != nil {
 		return "", fmt.Errorf("encode output: %v", err)
 	}
-	return jsonPath, nil
+	return jsonPath, closeErr
 }

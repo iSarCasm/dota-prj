@@ -26,7 +26,9 @@ func benchmark(args []string) error {
 		fmt.Fprintln(os.Stderr, "Usage: dota2 --benchmark [options] replay.dem")
 		flags.PrintDefaults()
 	}
-	flags.Parse(args)
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
 	if flags.NArg() != 1 || *runs < 1 {
 		flags.Usage()
 		return fmt.Errorf("provide one replay and a positive run count")
@@ -55,37 +57,19 @@ func benchmark(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}()
 	fmt.Printf("Replay %s, single hero %s, %d rounds after warm-up\n", filepath.Base(path), *hero, *runs)
 	for round := 0; round <= *runs; round++ {
 		// Rotate launch order to spread any first-run effects across modes.
 		for i := range cases {
 			c := &cases[(i+round)%len(cases)]
-			if round == 0 {
-				fmt.Printf("Warming up %s...\n", c.name)
-			}
-			args := []string{"benchmark"}
-			if c.hero != "" {
-				args = append(args, c.hero)
-			}
-			cmd := exec.Command(c.binary, append(args, path, dir)...)
-			start := time.Now()
-			if err := cmd.Run(); err != nil {
-				if e, ok := err.(*exec.ExitError); ok {
-					return fmt.Errorf("%s: %w\n%s", c.name, err, e.Stderr)
-				}
+			if err := c.run(path, dir, round); err != nil {
 				return err
 			}
-			wall := time.Since(start).Seconds()
-			if round == 0 {
-				continue
-			}
-			cpu := (cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()).Seconds()
-			peak := peakMiB(cmd.ProcessState)
-			c.wall = append(c.wall, wall)
-			c.cpu = append(c.cpu, cpu)
-			c.peak = append(c.peak, peak)
-			fmt.Printf("%d %-12s wall %.3fs CPU %.3fs peak %s\n", round, c.name, wall, cpu, formatPeak(peak))
 		}
 	}
 	for _, c := range cases {
@@ -93,6 +77,37 @@ func benchmark(args []string) error {
 	}
 	one, ten := cases[len(cases)-2], cases[len(cases)-1]
 	fmt.Printf("10 heroes / 1 hero: %.2fx median wall time\n", median(ten.wall)/median(one.wall))
+	return nil
+}
+
+func (c *benchCase) run(path, dir string, round int) error {
+	if round == 0 {
+		fmt.Printf("Warming up %s...\n", c.name)
+	}
+	args := []string{"benchmark"}
+	if c.hero != "" {
+		args = append(args, c.hero)
+	}
+	// The operator selects the baseline executable. Replay values are argv only.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
+	cmd := exec.Command(c.binary, append(args, path, dir)...)
+	start := time.Now()
+	if err := cmd.Run(); err != nil {
+		if e, ok := err.(*exec.ExitError); ok {
+			return fmt.Errorf("%s: %w\n%s", c.name, err, e.Stderr)
+		}
+		return err
+	}
+	wall := time.Since(start).Seconds()
+	if round == 0 {
+		return nil
+	}
+	cpu := (cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()).Seconds()
+	peak := peakMiB(cmd.ProcessState)
+	c.wall = append(c.wall, wall)
+	c.cpu = append(c.cpu, cpu)
+	c.peak = append(c.peak, peak)
+	fmt.Printf("%d %-12s wall %.3fs CPU %.3fs peak %s\n", round, c.name, wall, cpu, formatPeak(peak))
 	return nil
 }
 
