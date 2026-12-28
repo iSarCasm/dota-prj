@@ -92,189 +92,98 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, _ *common.ParseContext) {
 		if h.timeAndPausesHandler.IsGameEnded() {
 			return nil
 		}
-		gameTime := h.timeAndPausesHandler.CurrentGameTime()
-		ctype := m.GetType()
-
-		switch ctype {
-		case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE:
-			attackerNameIdx := m.GetAttackerName()
-			targetNameIdx := m.GetTargetName()
-			realAttackerName, okA := p.LookupStringByIndex("CombatLogNames", int32(attackerNameIdx))
-			if !okA {
-				return nil
-			}
-			realTargetName, okT := p.LookupStringByIndex("CombatLogNames", int32(targetNameIdx))
-			if !okT {
-				return nil
-			}
-			attackerClass := common.GetHeroClassName(realAttackerName)
-			targetClass := common.GetHeroClassName(realTargetName)
-
-			// Hero-vs-hero damage (no illusions, don't count deaths — only DAMAGE)
-			if m.GetIsAttackerHero() && m.GetIsTargetHero() && !m.GetIsAttackerIllusion() && !m.GetIsTargetIllusion() {
-				if attackerClass != "" {
-					h.lastHeroDamageTime[attackerClass] = gameTime
-				}
-				if targetClass != "" {
-					h.lastHeroDamageTime[targetClass] = gameTime
-				}
-				weInvolved := attackerClass == h.heroClass || targetClass == h.heroClass
-				if weInvolved && h.lastState != StateDead {
-					h.lastFightingTime = gameTime
-					if h.lastState != StateFighting {
-						h.lastState = StateFighting
-						h.lastSubstate = ""
-						h.snapshots = append(h.snapshots, Snapshot{
-							TickTime: h.timeAndPausesHandler.CurrentTickTime(),
-							GameTime: gameTime,
-							State:    StateFighting,
-						})
-					}
-				}
-				return nil
-			}
-
-			// Farming: our hero dealt damage to a creep (lane or jungle). Don't override fighting.
-			if attackerClass != h.heroClass {
-				return nil
-			}
-			substate := creepSubstateFromTargetName(realTargetName)
-			if substate == "" {
-				return nil
-			}
-			h.lastFarmingTime = gameTime
-			if h.lastState == StateDead || h.lastState == StateFighting {
-				return nil
-			}
-			if h.lastState != StateFarming || h.lastSubstate != substate {
-				h.lastState = StateFarming
-				h.lastSubstate = substate
-				h.snapshots = append(h.snapshots, Snapshot{
-					TickTime: h.timeAndPausesHandler.CurrentTickTime(),
-					GameTime: gameTime,
-					State:    StateFarming,
-					Substate: substate,
-				})
-			}
-			return nil
-
-		case dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_MODIFIER_ADD:
-			// Buff-based fighting: we mark our hero as fighting only if we buff someone in combat, or are buffed by someone in combat. Buffs are not contagious.
-			attackerNameIdx := m.GetAttackerName()
-			targetNameIdx := m.GetTargetName()
-			realAttackerName, okA := p.LookupStringByIndex("CombatLogNames", int32(attackerNameIdx))
-			if !okA {
-				return nil
-			}
-			realTargetName, okT := p.LookupStringByIndex("CombatLogNames", int32(targetNameIdx))
-			if !okT {
-				return nil
-			}
-			sourceClass := common.GetHeroClassName(realAttackerName)
-			targetClass := common.GetHeroClassName(realTargetName)
-			if sourceClass == "" || targetClass == "" {
-				return nil
-			}
-			weAreSource := sourceClass == h.heroClass
-			weAreTarget := targetClass == h.heroClass
-			if !weAreSource && !weAreTarget {
-				return nil
-			}
-			if h.lastState == StateDead {
-				return nil
-			}
-			otherClass := targetClass
-			if weAreTarget {
-				otherClass = sourceClass
-			}
-			if !h.isHeroInCombat(otherClass, gameTime) {
-				return nil
-			}
-			h.lastFightingTime = gameTime
-			if h.lastState != StateFighting {
-				h.lastState = StateFighting
-				h.lastSubstate = ""
-				h.snapshots = append(h.snapshots, Snapshot{
-					TickTime: h.timeAndPausesHandler.CurrentTickTime(),
-					GameTime: gameTime,
-					State:    StateFighting,
-				})
-			}
+		kind := m.GetType()
+		if kind != dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_DAMAGE && kind != dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_MODIFIER_ADD {
 			return nil
 		}
-		return nil
-	})
-
-	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
-		if e == nil {
-			return nil
-		}
-		if h.timeAndPausesHandler.IsGameEnded() {
-			return nil
-		}
-		gameTime := h.timeAndPausesHandler.CurrentGameTime()
-		tickTime := h.timeAndPausesHandler.CurrentTickTime()
-		cn := e.GetClassName()
-
-		if cn != h.heroClass || !common.IsRealHero(e, h.timeAndPausesHandler.PreGameStartTime()) {
-			return nil
-		}
-
-		health, ok := e.GetInt32("m_iHealth")
+		attacker, ok := p.LookupStringByIndex("CombatLogNames", int32(m.GetAttackerName()))
 		if !ok {
 			return nil
 		}
-
-		if health <= 0 {
-			if h.lastState != StateDead {
-				h.lastState = StateDead
-				h.lastSubstate = ""
-				h.snapshots = append(h.snapshots, Snapshot{
-					TickTime: tickTime,
-					GameTime: gameTime,
-					State:    StateDead,
-				})
-			}
+		target, ok := p.LookupStringByIndex("CombatLogNames", int32(m.GetTargetName()))
+		if !ok {
 			return nil
 		}
-
-		// Alive: state priority dead > fighting > farming > roaming
-		if h.lastState == StateFighting {
-			if gameTime-h.lastFightingTime >= fightingTimeoutSec {
-				h.lastState = StateRoaming
-				h.lastSubstate = ""
-				h.snapshots = append(h.snapshots, Snapshot{
-					TickTime: tickTime,
-					GameTime: gameTime,
-					State:    StateRoaming,
-				})
-			}
-			return nil
-		}
-		if h.lastState == StateFarming {
-			if gameTime-h.lastFarmingTime >= farmingTimeoutSec {
-				h.lastState = StateRoaming
-				h.lastSubstate = ""
-				h.snapshots = append(h.snapshots, Snapshot{
-					TickTime: tickTime,
-					GameTime: gameTime,
-					State:    StateRoaming,
-				})
-			}
-			return nil
-		}
-
-		// First time we see hero alive: emit initial roaming
-		if h.lastState == "" {
-			h.lastState = StateRoaming
-			h.snapshots = append(h.snapshots, Snapshot{
-				TickTime: tickTime,
-				GameTime: gameTime,
-				State:    StateRoaming,
-			})
+		sourceClass := common.GetHeroClassName(attacker)
+		targetClass := common.GetHeroClassName(target)
+		now := h.timeAndPausesHandler.CurrentGameTime()
+		if kind == dota.DOTA_COMBATLOG_TYPES_DOTA_COMBATLOG_MODIFIER_ADD {
+			h.onModifier(sourceClass, targetClass, now)
+		} else if m.GetIsAttackerHero() && m.GetIsTargetHero() && !m.GetIsAttackerIllusion() && !m.GetIsTargetIllusion() {
+			h.onHeroDamage(sourceClass, targetClass, now)
+		} else if sourceClass == h.heroClass {
+			h.onCreepDamage(target, now)
 		}
 		return nil
 	})
+	p.OnEntity(h.onEntity)
+}
+
+func (h *Handler) transition(state, substate string, now float32) {
+	if h.lastState == state && h.lastSubstate == substate {
+		return
+	}
+	h.lastState, h.lastSubstate = state, substate
+	h.snapshots = append(h.snapshots, Snapshot{TickTime: h.timeAndPausesHandler.CurrentTickTime(), GameTime: now, State: state, Substate: substate})
+}
+
+func (h *Handler) onHeroDamage(source, target string, now float32) {
+	if source != "" {
+		h.lastHeroDamageTime[source] = now
+	}
+	if target != "" {
+		h.lastHeroDamageTime[target] = now
+	}
+	if h.lastState != StateDead && (source == h.heroClass || target == h.heroClass) {
+		h.lastFightingTime = now
+		h.transition(StateFighting, "", now)
+	}
+}
+
+// Buffs can join a fight but cannot propagate combat status to another hero.
+func (h *Handler) onModifier(source, target string, now float32) {
+	if source == "" || target == "" || h.lastState == StateDead {
+		return
+	}
+	other := target
+	if target == h.heroClass {
+		other = source
+	} else if source != h.heroClass {
+		return
+	}
+	if h.isHeroInCombat(other, now) {
+		h.lastFightingTime = now
+		h.transition(StateFighting, "", now)
+	}
+}
+
+func (h *Handler) onCreepDamage(target string, now float32) {
+	substate := creepSubstateFromTargetName(target)
+	if substate == "" {
+		return
+	}
+	h.lastFarmingTime = now
+	if h.lastState != StateDead && h.lastState != StateFighting {
+		h.transition(StateFarming, substate, now)
+	}
+}
+
+func (h *Handler) onEntity(e *manta.Entity, _ manta.EntityOp) error {
+	if e == nil || h.timeAndPausesHandler.IsGameEnded() || e.GetClassName() != h.heroClass || !common.IsRealHero(e, h.timeAndPausesHandler.PreGameStartTime()) {
+		return nil
+	}
+	health, ok := e.GetInt32("m_iHealth")
+	if !ok {
+		return nil
+	}
+	now := h.timeAndPausesHandler.CurrentGameTime()
+	switch {
+	case health <= 0:
+		h.transition(StateDead, "", now)
+	case h.lastState == "", h.lastState == StateFighting && now-h.lastFightingTime >= fightingTimeoutSec, h.lastState == StateFarming && now-h.lastFarmingTime >= farmingTimeoutSec:
+		h.transition(StateRoaming, "", now)
+	}
+	return nil
 }
 
 // Output returns the handler's contribution to the final JSON (key "strategic_states").
