@@ -56,7 +56,11 @@ func parseReplayHeroMatchSummary(t *testing.T, matchID, heroName string) *Handle
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 
 	p, err := manta.NewStreamParser(f)
 	if err != nil {
