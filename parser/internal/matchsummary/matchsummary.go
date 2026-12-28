@@ -1,13 +1,13 @@
+// Package matchsummary aggregates match statistics for each hero.
 package matchsummary
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/timeandpauses"
 	"strings"
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/common"
-	"dota2/internal/timeandpauses"
 )
 
 // Summary is the match summary output for the analyzed hero.
@@ -44,6 +44,7 @@ func NewHandler(timeAndPausesHandler *timeandpauses.Handler) *Handler {
 	}
 }
 
+// Init initializes the hero summary.
 func (h *Handler) Init(ctx *common.ParseContext) error {
 	h.heroClass = common.HeroNameToClass(ctx.HeroName)
 	if h.heroClass == "" {
@@ -52,8 +53,9 @@ func (h *Handler) Init(ctx *common.ParseContext) error {
 	return nil
 }
 
-func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+// RegisterCallbacks tracks entity updates for the hero summary.
+func (h *Handler) RegisterCallbacks(p *manta.Parser, _ *common.ParseContext) {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil || h.hasPlayerID {
 			return nil
 		}
@@ -87,7 +89,8 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 	})
 }
 
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+// Output returns the hero summary for the replay report.
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	h.summary.HeroesKilled = h.heroesKilledTable()
 	h.summary.HeroDamage.Matrix = buildInflictorMatrix(h.heroDamageMatrix)
 	h.summary.DamageReceived.Matrix = buildInflictorMatrix(h.damageReceivedMatrix)

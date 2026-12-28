@@ -1,16 +1,17 @@
+// Package strategic_states classifies hero activity from combat and entity events.
 package strategic_states
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/creeps"
+	"dota2/internal/timeandpauses"
 	"errors"
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/common"
-	"dota2/internal/creeps"
-	"dota2/internal/timeandpauses"
 )
 
+// Strategic states recorded in the hero timeline.
 const (
 	StateDead     = "dead"
 	StateRoaming  = "roaming"
@@ -86,7 +87,7 @@ func (h *Handler) isHeroInCombat(heroClass string, gameTime float32) bool {
 }
 
 // RegisterCallbacks registers strategic_states callbacks.
-func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
+func (h *Handler) RegisterCallbacks(p *manta.Parser, _ *common.ParseContext) {
 	p.Callbacks.OnCMsgDOTACombatLogEntry(func(m *dota.CMsgDOTACombatLogEntry) error {
 		if h.timeAndPausesHandler.IsGameEnded() {
 			return nil
@@ -204,7 +205,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		return nil
 	})
 
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil {
 			return nil
 		}
@@ -277,6 +278,6 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 }
 
 // Output returns the handler's contribution to the final JSON (key "strategic_states").
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	return map[string]interface{}{"strategic_states": h.snapshots}
 }

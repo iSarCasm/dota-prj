@@ -1,15 +1,16 @@
+// Package abilities records hero casts and item usage.
 package abilities
 
 import (
+	"dota2/internal/common"
+	"dota2/internal/timeandpauses"
 	"strings"
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/common"
-	"dota2/internal/timeandpauses"
 )
 
+// Usage types distinguish ability casts from item activations.
 const (
 	UsageTypeAbility = "ability"
 	UsageTypeItem    = "item"
@@ -63,7 +64,7 @@ func registerPlayers(p *manta.Parser, players []*Handler) {
 		byClass[player.heroClass] = player
 	}
 	// Entity: keep m_iManaCost by combat-log-style name (derived from entity class) so combat log lookup matches
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil {
 			return nil
 		}
@@ -130,7 +131,7 @@ func registerPlayers(p *manta.Parser, players []*Handler) {
 }
 
 // Output returns the handler's contribution to the final JSON (key "ability_usages").
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	return map[string]interface{}{
 		"ability_usages": h.usages,
 	}

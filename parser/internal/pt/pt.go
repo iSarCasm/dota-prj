@@ -1,28 +1,28 @@
+// Package pt analyzes Power Treads switches around ability casts.
 package pt
 
 import (
+	"dota2/internal/abilities"
+	"dota2/internal/common"
+	"dota2/internal/mana"
 	"fmt"
 	"log"
 	"sort"
 
 	"github.com/dotabuff/manta"
 	"github.com/dotabuff/manta/dota"
-
-	"dota2/internal/abilities"
-	"dota2/internal/common"
-	"dota2/internal/mana"
 )
 
-// PTUsage represents a Power Treads switch event from the combat log.
-type PTUsage struct {
+// Usage represents a Power Treads switch event from the combat log.
+type Usage struct {
 	Timestamp float32
 	Hero      string
 	Attacker  uint32
 	Inflictor uint32
 }
 
-// PTSwitchEvent is a single PT switch for JSON output (timestamp, hero class, attribute).
-type PTSwitchEvent struct {
+// SwitchEvent is a single PT switch for JSON output (timestamp, hero class, attribute).
+type SwitchEvent struct {
 	Timestamp     float32 `json:"timestamp"`
 	Attribute     string  `json:"attribute"`
 	PrevHealth    int32   `json:"prev_health"`
@@ -54,8 +54,8 @@ type Handler struct {
 	heroClass        string
 	abilitiesHandler *abilities.Handler
 	manaHandler      *mana.Handler
-	usages           []PTUsage
-	switches         []PTSwitchEvent
+	usages           []Usage
+	switches         []SwitchEvent
 	emitted          map[string]bool // dedupe: key = "timestamp_hero"
 	heroPrev         *HeroSnapshot
 	heroCur          *HeroSnapshot
@@ -66,8 +66,8 @@ func NewHandler(abilitiesHandler *abilities.Handler, manaHandler *mana.Handler) 
 	return &Handler{
 		abilitiesHandler: abilitiesHandler,
 		manaHandler:      manaHandler,
-		usages:           make([]PTUsage, 0, 256),
-		switches:         make([]PTSwitchEvent, 0, 256),
+		usages:           make([]Usage, 0, 256),
+		switches:         make([]SwitchEvent, 0, 256),
 		emitted:          make(map[string]bool),
 	}
 }
@@ -100,7 +100,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		if common.GetHeroClassName(realAttackerName) != h.heroClass {
 			return nil
 		}
-		h.usages = append(h.usages, PTUsage{
+		h.usages = append(h.usages, Usage{
 			Timestamp: timestamp - 10, // ~10 sec start screen offset
 			Hero:      realAttackerName,
 			Attacker:  attackerName,
@@ -109,7 +109,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 		return nil
 	})
 
-	p.OnEntity(func(e *manta.Entity, op manta.EntityOp) error {
+	p.OnEntity(func(e *manta.Entity, _ manta.EntityOp) error {
 		if e == nil {
 			return nil
 		}
@@ -147,7 +147,7 @@ func (h *Handler) RegisterCallbacks(p *manta.Parser, ctx *common.ParseContext) {
 					emitKey := fmt.Sprintf("%.3f_%s", ptUsage.Timestamp, ownerHero)
 					if !h.emitted[emitKey] {
 						h.emitted[emitKey] = true
-						h.switches = append(h.switches, PTSwitchEvent{
+						h.switches = append(h.switches, SwitchEvent{
 							Timestamp:     ptUsage.Timestamp,
 							Attribute:     attrString,
 							PrevHealth:    h.heroPrev.Health,
@@ -355,7 +355,7 @@ func (h *Handler) buildInsights() []common.Insight {
 }
 
 // Output returns the handler's contribution to the final JSON (key "power_treads", optional "insights").
-func (h *Handler) Output(ctx *common.ParseContext) map[string]interface{} {
+func (h *Handler) Output(_ *common.ParseContext) map[string]interface{} {
 	m := map[string]interface{}{
 		"pt_switches": h.switches,
 	}
