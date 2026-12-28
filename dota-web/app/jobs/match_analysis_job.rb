@@ -81,7 +81,7 @@ class MatchAnalysisJob < ApplicationJob
     match_details.fetch("players").to_h do |player|
       hero = heroes.fetch(player.fetch("hero_id").to_s)
       name = hero.fetch("name").delete_prefix("npc_dota_hero_")
-      [player.fetch("player_slot").to_s, reports.fetch(name)]
+      [ player.fetch("player_slot").to_s, reports.fetch(name) ]
     end
   end
 

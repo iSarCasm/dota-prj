@@ -22,7 +22,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     strategy = request.env["omniauth.error.strategy"]
 
     Rails.logger.error "Steam auth failure: Error: #{error.inspect}, Type: #{error_type}, Strategy: #{strategy}"
-    Rails.logger.error "Request env: #{request.env.select { |k,v| k.start_with?('omniauth') }.inspect}"
+    Rails.logger.error "Request env: #{request.env.select { |k, v| k.start_with?('omniauth') }.inspect}"
     redirect_to root_path
   end
 end

@@ -99,11 +99,11 @@ namespace :assets do
         new_path = File.join(File.dirname(path), "#{new_base}#{ext}")
 
         if File.exist?(new_path)
-          collisions << [path, new_path]
+          collisions << [ path, new_path ]
           next
         end
 
-        planned << [path, new_path]
+        planned << [ path, new_path ]
       end
     end
 
@@ -133,4 +133,3 @@ namespace :assets do
     puts(apply ? "Done." : "Dry run complete. Re-run with APPLY=1 to rename.")
   end
 end
-

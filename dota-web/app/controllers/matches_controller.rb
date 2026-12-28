@@ -36,9 +36,9 @@ class MatchesController < ApplicationController
     account_id_32 = OpenDotaApi.steam64id_to_32id(steam64id: steam_id).to_s
     dota_match = DotaMatch.find_by(match_id: match_id)
     if dota_match.blank?
-      dota_match = DotaMatch.create!(match_id: match_id, players: [account_id_32], status: "init")
+      dota_match = DotaMatch.create!(match_id: match_id, players: [ account_id_32 ], status: "init")
     else
-      dota_match.update(players: [account_id_32], status: "init")
+      dota_match.update(players: [ account_id_32 ], status: "init")
     end
     MatchAnalysisJob.perform_later(dota_match.id)
 
@@ -79,7 +79,7 @@ class MatchesController < ApplicationController
     players = Array(@match_details["players"])
     @hero_options = players.map do |player|
       name = hero_for_id(player["hero_id"])&.dig("localized_name") || "Unknown"
-      [name, player["player_slot"]]
+      [ name, player["player_slot"] ]
     end
     @selected_player = players.find { |p| p["player_slot"].to_s == params[:slot] } ||
           players.find { |p| p["account_id"].to_i == my_account_id32.to_i } ||
