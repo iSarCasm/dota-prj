@@ -1,0 +1,22 @@
+name: Parser
+on:
+  pull_request:
+    paths: ['parser/**', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
+  push:
+    branches: [main]
+    paths: ['parser/**', 'go.work*', 'Makefile', '.github/workflows/parser.yml']
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            parser/go.sum
+            go.work.sum
+      - run: make ci-go-test
