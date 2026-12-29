@@ -56,7 +56,7 @@ function inventoryHistory(rows){
   return {name,gold,items:items.slice()}
  }))
  const history=rows.map((row,i)=>row.teams.map((team,j)=>heroes[j].map((hero,k)=>{
-  hero.gold+=50+(k?team.supportGold:team.gold-team.supportGold)
+  hero.gold+=(k?team.supportGold:team.gold-team.supportGold)
   for(const [wave,cost,add,...remove] of loadouts[hero.name][2]){
    if(i+1!==wave)continue
    hero.gold-=cost

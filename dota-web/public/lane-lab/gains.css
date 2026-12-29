@@ -1,0 +1,8 @@
+.gain{cursor:help;text-decoration:underline dotted color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.gain:hover,.gain:focus-visible{text-decoration-color:currentColor}
+#gain-tip{position:fixed;z-index:1000;pointer-events:none;width:min(230px,95vw);padding:13px 15px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 26px #0008;font:13px/1.65 system-ui;font-variant-numeric:tabular-nums}
+#gain-tip div{display:flex;align-items:center;gap:8px}
+#gain-tip div:first-child{font-weight:650}
+#gain-tip b{margin-left:auto}
+#gain-tip section{display:flex;gap:2px;height:9px;border-radius:4px;overflow:hidden;margin:8px 0;background:var(--line)}
+#gain-tip div i{width:9px;height:9px;border-radius:2px}

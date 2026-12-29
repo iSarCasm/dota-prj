@@ -31,11 +31,7 @@ const worksheets=lanes.map((rows,j)=>{
  let balance=0,xpBalance=0,csBalance=0
  return rows.map(r=>{
   const events=[]
-  const teams=r.teams.map(t=>{
-   const supportGold=[...t.code].reduce((sum,c,k)=>sum+(c==='s'?[38,38,38,48,68][k]:0),0)
-   return {...t,supportGold}
-  })
-  if(r.type==='Courier')teams.find(t=>t.heroes.includes(r.icons.split(' ')[0])).supportGold+=70
+  const teams=r.teams.map(t=>({...t}))
   {
    const type=r.icons.includes('Wisdom')?'Wisdom':r.icons.includes(':rune')?'Rune':r.type
    events.push({...r,type})
@@ -49,11 +45,13 @@ const worksheets=lanes.map((rows,j)=>{
   for(const [time,hero,type,side] of pickups[j]){
    if(time<r.start||time>=r.end)continue
    const bounty=type==='Bounty'
-   if(bounty){
-    teams[side].gold+=40
-    if(teams[side].heroes[1]===hero)teams[side].supportGold+=40
-   }
    events.push({time,type,icons:hero+(bounty?' Bottle_(Bounty):rune':' Healing_Lotus:place'),text:hero+' collects a '+(bounty?'Bounty Rune (+40 gold).':'Healing Lotus.')})
+  }
+  for(const team of teams){
+   team.sources=gainSources(team,events)
+   const gold=Object.values(team.sources.gold)
+   team.supportGold=total(gold,pair=>pair[1])
+   team.gold=total(gold,pair=>pair[0]+pair[1])
   }
   events.sort((a,b)=>a.time.localeCompare(b.time))
   const diff=teams[0].gold-teams[1].gold
@@ -196,9 +194,7 @@ function waveTone(r){
 function heroLine(team,k){
  const hero=team.heroes[k]
  const cs=team.code.split(k?'s':'c').length-1
- const gold=k?team.supportGold:team.gold-team.supportGold
- const xp=k?team.share:team.xp-team.share
- return `<span class="player">${portrait(hero)}<b>${cs} CS</b> <span class="money">${signed(gold)} G</span> <span class="exp">${signed(xp)} XP</span></span>`
+ return `<span class="player">${portrait(hero)}<b>${cs} CS</b> ${gain(team,'gold',k)} ${gain(team,'xp',k)}</span>`
 }
 function changeLabel(change){
  return `<small class="wave-delta ${change>0?'r':change<0?'direText':''}">Δ${signed(change)}</small>`
@@ -222,7 +218,7 @@ function alternativeRow(r,rows,active){
  const floating=hasSummary()
  const limits=['balance','xpBalance'].map(key=>Math.max(...rows.map(x=>Math.abs(x[key]))))
  const sides=r.teams.map((team,j)=>{
-  const stats=[`<span>${chips(team)}　${team.cs} CS</span>`,`<span class="money">${signed(team.gold)} G</span>`,`<span class="exp">${signed(team.xp)} XP</span>`]
+  const stats=[`<span>${chips(team)}　${team.cs} CS</span>`,`${gain(team,'gold')}`,`${gain(team,'xp')}`]
   const gains=`<div class="gains">${j?stats.reverse().join(''):stats.join('')}</div>`
   const heroes=team.heroes.map((_,k)=>heroLine(team,k)).join('')
   return `<td class="side side-${j}">${gains}<div class="players">${heroes}</div></td>`
