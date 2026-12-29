@@ -19,4 +19,8 @@ Only post PASS for the tested head when findings are resolved, all checks ran an
 
 ## Human walkthrough
 
-Explain what changed and why. For each key change, link directly to the relevant file and lines at the reviewed commit. Show a simple before/after example or pseudocode, immediately followed by a short, accurate excerpt from the linked implementation. End with a brief guide to the architecture and where human review matters most.
+Assume the reader knows the intended behavior. Lead with what changed between the base and head, why it matters and the consequence or trade-off. Cover changes to detection methods even when outputs match. Compare the old and new evidence, timing or decision process and say whether results should differ.
+
+Link each key change to the relevant lines at the reviewed commit. Use a short before/after example and a focused code excerpt that shows the difference. If an example reads the same on both revisions, explain the implementation difference it illustrates or drop it.
+
+Skip unchanged rules, general architecture tours, renames and helper extractions unless they carry a specific risk. For example, moving the same Power Treads cast filter into a helper needs no entry. Replacing a scan of recorded casts with event tracking would merit one even if it counted the same casts. Omit the walkthrough if nothing qualifies.
