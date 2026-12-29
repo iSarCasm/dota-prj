@@ -1,6 +1,6 @@
 // Palette order: page, surface, text, accent, Radiant, Dire.
 const designs=[
- ['mirror','Mirror','Wave gains on each side. Total shows the running lead from Radiant’s perspective (+ Radiant, − Dire).','0c1422 142236 e7eefb 8ebcff 61e3bc ff9993','C core · S support · D enemy deny · M unclaimed · 3 melee, ranged, then siege'],
+ ['mirror','Mirror','Wave gains on each side. Total shows the running lead from Radiant’s perspective (+ Radiant, − Dire).','0c1422 142236 e7eefb 8ebcff 61e3bc ff9993'],
  ['farm','Farm audit','Which creep was missed, and how much gold was left on the wave?','191610 282319 fff2d8 f7bf65 84e1b0 ff9988','C core · S support · D enemy deny · M unclaimed · Lost gold includes denies'],
  ['xp','XP ladder','Follow each hero’s cumulative lane XP and see who shared each wave.','1b142b 281f3f f3edff c6a4ff 79e6d8 ffa6ce','Bars show cumulative XP · Filled dots count heroes receiving XP'],
  ['trade','Farm heatmap','Compare last hits, gold and XP gained each interval.','131517 202427 f4f6fa ffd66b 73e0cd ffa781','Green = last hits · Gold = income · Violet = XP'],
@@ -115,7 +115,6 @@ function changeDesign(){
  chosen=-1
  $('h1').textContent='Timeline'
  $('#subtitle').textContent='Scroll or hover over a wave to update the lane and team leads.'
- $('#legend').textContent=d[4]+(variant&&variant!=='duel5'?' · Tick = previous lead · Δ over 30s (+ Radiant, − Dire)':'')
  document.title=$('h1').textContent+' · Lane worksheets'
  render()
  $('.scroll').scrollTop=0

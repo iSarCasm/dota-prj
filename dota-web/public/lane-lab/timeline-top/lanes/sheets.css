@@ -4,7 +4,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui;--li
 main{max-width:1680px;margin:auto;padding:20px 3%}
 header,.bar,.tools,#teams,.duo,.mini{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header{letter-spacing:1px;font:12px monospace}
-small,#subtitle,footer,.tools{color:var(--soft);font-size:13px}
+small,#subtitle,.tools{color:var(--soft);font-size:13px}
 a,button{font:inherit;color:inherit;cursor:pointer;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:8px 13px}
 a{text-decoration:none;padding:8px;font-size:12px;font-weight:600;white-space:nowrap}
 [aria-current],a:hover,[aria-pressed=true],button:hover{background:var(--wash);border-color:var(--accent);color:var(--accent)}
@@ -15,7 +15,7 @@ h1{margin:0;font-size:32px;letter-spacing:-1.3px}
 .duo:last-child{border-left:none;border-right:3px solid currentColor;flex-direction:row-reverse}
 .portrait{width:39px;vertical-align:middle;border-radius:3px;margin:0 5px}
 .r{color:var(--r)}.direText{color:var(--d)}
-.tools{margin:12px 0}
+.tools{margin:12px 0;justify-content:flex-end}
 .scroll,aside{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh}
 table{width:100%;border-spacing:0;white-space:nowrap;text-align:center;font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}
 th,td{padding:8px 7px;border-bottom:1px solid var(--line)}
@@ -40,7 +40,6 @@ i{font:600 12px monospace;display:inline-block;padding:4px 6px;margin:1px;border
 .advice{color:var(--accent);text-align:left;font:600 14px/1.5 system-ui;margin:8px 0}
 aside{display:none;padding:17px}
 aside h2{margin:0 0 12px;font-size:18px}
-footer{margin:14px 0}
 [data-view=farm] h1,[data-view=coach] h1{font: bold 36px Georgia}
 [data-view=farm] td i{padding:6px 10px}
 [data-view=trade] td:not(:first-child){border:2px solid var(--paper);font-weight:600}
