@@ -244,7 +244,7 @@ GEM
     omniauth-steam (1.0.6)
       multi_json
       omniauth-openid
-    openssl (4.0.0)
+    openssl (4.1.0)
     orm_adapter (0.5.0)
     ostruct (0.6.3)
     parallel (1.27.0)
