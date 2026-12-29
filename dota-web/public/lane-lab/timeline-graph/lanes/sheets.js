@@ -185,7 +185,7 @@ function cells(r,rows){
  case 'compact':return [event,pair(r,'cs'),pair(r,'gold'),pair(r,'xp'),gold(r),fmt(a.xp-b.xp),fmt(r.balance)]
  }
 }
-const collapsed=worksheets.map(()=>new Set())
+const collapsed=worksheets.map(rows=>new Set(rows.map(r=>r.i)))
 function chevron(open,bulk=false){
  const path=bulk?'M4 5l6 5 6-5M4 11l6 5 6-5':'M4 7l6 6 6-6'
  return `<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" style="transform:rotate(${open?180:0}deg)"><path d="${path}"/></svg>`
@@ -224,13 +224,13 @@ function alternativeRow(r,rows,active){
  const sides=r.teams.map((team,j)=>{
   const stats=[`<span>${chips(team)}　${team.cs} CS</span>`,`<span class="money">${signed(team.gold)} G</span>`,`<span class="exp">${signed(team.xp)} XP</span>`]
   const gains=`<div class="gains">${j?stats.reverse().join(''):stats.join('')}</div>`
-  const heroes=active?team.heroes.map((_,k)=>heroLine(team,k)).join(''):''
+  const heroes=team.heroes.map((_,k)=>heroLine(team,k)).join('')
   return `<td class="side side-${j}">${gains}<div class="players">${heroes}</div></td>`
  })
  const events=r.events.length||r.tip?eventCell(r):''
  const lead=`<div class="meters">${leadBar(r.balance,limits[0],rows[r.i-1]?.balance??0)}${leadBar(r.xpBalance,limits[1],rows[r.i-1]?.xpBalance??0)}</div>`
  const fields=`${sides[0]}<td>${floating?'':lead}${events}</td>${sides[1]}`
- const tip=active&&r.tip?`<tr data-tip="${r.i}" class="hero-row ${waveTone(r)}"><td></td><td colspan="3" class="advice">◆ Try instead　${r.tip}</td></tr>`:''
+ const tip=active?coachingRow(r):''
  return `<tr data-i="${r.i}" class="${waveTone(r)}"><td><button aria-expanded="${active}">${chevron(active)} ${r.start}</button></td>${fields}</tr>${tip}`
 }
 const inventories=worksheets.map(inventoryHistory)
