@@ -31,15 +31,19 @@ function gainSources(team,events){
 }
 const gainColors={Passive:'#91a6ca',CS:'#ffcf70',Kills:'#ff858b',Courier:'#c6a1ff',Bounty:'#59d5bd',
  Melee:'#a8a2ff',Ranged:'#61c9ed',Siege:'#ffc679',Wisdom:'#f499d6'}
+const plainGains=document.currentScript.hasAttribute('data-plain')
 function gain(team,key,hero){
  const parts=Object.entries(team.sources[key]).map(([name,pair])=>
   [name,hero===undefined?pair[0]+pair[1]:pair[hero]]).filter(([,n])=>n)
  const amount=parts.reduce((sum,[,n])=>sum+n,0)
  const gold=key==='gold'
+ if(plainGains)return `<span class="${gold?'money':'exp'}">${signed(amount)} ${gold?'G':'XP'}</span>`
  const label=(hero===undefined?'Lane':team.heroes[hero])+' · '+(gold?'Gold':'XP')
  const detail=parts.map(([name,n])=>name+' '+n).join(', ')||'No gains'
  return `<span class="${gold?'money':'exp'} gain" tabindex="0" data-label="${label}" data-parts='${JSON.stringify(parts)}' aria-label="${label} +${amount}. ${detail}">${signed(amount)} ${gold?'G':'XP'}</span>`
 }
+if(!plainGains)enableGainTips()
+function enableGainTips(){
 const gainTip=document.createElement('div')
 gainTip.id='gain-tip'
 gainTip.hidden=true
@@ -62,3 +66,4 @@ function showGain(e){
 for(const event of ['mouseover','focusin'])document.addEventListener(event,showGain)
 for(const event of ['mouseout','focusout','scroll','click','keydown','resize'])
  window.addEventListener(event,()=>gainTip.hidden=true,true)
+}
