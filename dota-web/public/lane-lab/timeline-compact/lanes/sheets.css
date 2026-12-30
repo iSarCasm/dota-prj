@@ -15,7 +15,7 @@ h1{margin:0;font-size:32px;letter-spacing:-1.3px}
 .duo:last-child{border-left:none;border-right:3px solid currentColor;flex-direction:row-reverse}
 .portrait{width:39px;vertical-align:middle;border-radius:3px;margin:0 5px}
 .r{color:var(--r)}.direText{color:var(--d)}
-.tools{margin:12px 0;justify-content:flex-end}
+.tools{padding:8px 12px;justify-content:flex-end}
 .scroll,aside{background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:66vh}
 table{width:100%;border-spacing:0;white-space:nowrap;text-align:center;font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}
 th,td{padding:8px 7px;border-bottom:1px solid var(--line)}
