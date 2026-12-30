@@ -121,7 +121,7 @@ function changeDesign(){
 const collapsed=worksheets.map(rows=>new Set(rows.map(r=>r.i)))
 function chevron(open){
  const path= 'M4 7l6 6 6-6'
- return `<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" style="transform:rotate(${open?180:0}deg)"><path d="${path}"/></svg>`
+ return `<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" style="transform:rotate(${open?90:-90}deg)"><path d="${path}"/></svg>`
 }
 function waveTone(r){
  return r.i%2?'even':'odd'
@@ -197,14 +197,20 @@ function wave(r){
  const open=!collapsed[lane].has(r.i)
  const sides=r.teams.map((team,j)=>`<section>
   <div class="gains"><b class="${j?'direText':'r'}">${j?'Dire':'Radiant'}</b>${waveDelta(r.teams,j)}</div>
-  ${open?rawGains(team):''}
   <div class="farm">${chips(team)} <b>${team.cs} CS</b></div>
   ${team.heroes.map((_,k)=>heroLine(team,k,open)).join('')}
  </section>`)
- return `<article data-i="${r.i}" class="${waveTone(r)}">
-  <button aria-expanded="${open}">${r.start} – ${r.end} ${chevron(open)}</button>
-  ${sides[0]}<div class="moments">${eventCell(r)}</div>${sides[1]}
-  ${open?`<div class="advice"><small>${r.time} · ${r.text}</small><p>◆ ${r.tip||laneHints[r.type]}</p></div>`:''}
+ const details=open?`<div class="wave-details">
+  <strong>Interval gains</strong>
+  <div class="r">Radiant${rawGains(r.teams[0])}</div>
+  <div class="direText">Dire${rawGains(r.teams[1])}</div>
+  <div class="advice"><small>${r.time} · ${r.text}</small><p>◆ ${r.tip||laneHints[r.type]}</p></div>
+ </div>`:''
+ return `<article data-i="${r.i}" class="${waveTone(r)} ${open?'expanded':''}">
+  <div class="wave-summary">
+   <button aria-expanded="${open}">${r.start} – ${r.end} ${chevron(open)}</button>
+   ${sides[0]}<div class="moments">${eventCell(r)}</div>${sides[1]}
+  </div>${details}
  </article>`
 }
 function render(index=0){
@@ -231,7 +237,13 @@ scroller.onclick=e=>{
  if(set.has(i))set.delete(i)
  else set.add(i)
  render(i)
- if(!e.detail)scroller.children[i].querySelector('button').focus()
+ const selected=scroller.children[i]
+ if(!e.detail)selected.querySelector('button').focus({preventScroll:true})
+ const box=selected.getBoundingClientRect()
+ const viewport=scroller.getBoundingClientRect()
+ const shift=Math.min(box.left-viewport.left,Math.max(0,box.right-viewport.right))
+ if(shift)scroller.scrollLeft+=shift
+
 }
 scroller.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return
@@ -244,8 +256,9 @@ scroller.addEventListener('wheel',e=>{
 },{passive:false})
 scroller.onscroll=()=>{
  const fraction=scroller.scrollLeft/Math.max(1,scroller.scrollWidth-scroller.clientWidth)
- const last=worksheets[lane].length-1
- showLead(Math.max(0,Math.min(last,Math.round(fraction*last))))
+ const cursor=scroller.getBoundingClientRect().left+fraction*scroller.clientWidth
+ const wave=Array.from(scroller.children).find(el=>el.getBoundingClientRect().right>cursor)
+ showLead(Number((wave||scroller.lastElementChild).dataset.i))
 }
 function step(direction){
  scroller.scrollBy({left:direction*scroller.firstElementChild.offsetWidth})
