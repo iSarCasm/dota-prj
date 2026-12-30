@@ -232,6 +232,15 @@ scroller.onclick=e=>{
  render(i)
  if(!e.detail)scroller.children[i].querySelector('button').focus()
 }
+scroller.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return
+ const max=scroller.scrollWidth-scroller.clientWidth
+ const left=scroller.scrollLeft
+ if(e.deltaY<0?left<=0:left>=max-0.5)return
+ const unit=e.deltaMode===1?16:e.deltaMode===2?scroller.clientWidth:1
+ e.preventDefault()
+ scroller.scrollLeft=left+e.deltaY*unit
+},{passive:false})
 scroller.onscroll=()=>{
  const fraction=scroller.scrollLeft/Math.max(1,scroller.scrollWidth-scroller.clientWidth)
  const last=worksheets[lane].length-1
