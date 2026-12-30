@@ -188,10 +188,10 @@ function showLead(i){
   </div>`+(grouped?'':teamMetric(i,label,key))
  }
  const teamBlock=grouped?`<div class="backdrop-trends">
-  ${teamMetric(i,'NW','balance')}${teamMetric(i,'XP','xpBalance')}</div>`:''
+  ${teamMetric(i,'Gold','balance')}${teamMetric(i,'XP','xpBalance')}</div>`:''
  const [radiant,dire]=inventories[lane][i]
  running.innerHTML='<div class="lane-summary">'+teamBlock+inventoryPanel(radiant,"left")+`<div class="balance"><div class="balance-title"><b class="r">Radiant</b><time>${row.end}</time><b class="direText">Dire</b></div>
-  ${metric('NW','balance')}${metric('XP','xpBalance')}</div>`+inventoryPanel(dire,'right')+'</div>'
+  ${metric('Gold','balance')}${metric('XP','xpBalance')}</div>`+inventoryPanel(dire,'right')+'</div>'
 }
 const scroller=$('.scroll')
 function wave(r){

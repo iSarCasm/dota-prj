@@ -213,3 +213,4 @@ nav a[aria-current],nav a:hover{background:none;color:var(--accent);border-botto
 .wave-edge{white-space:nowrap;font:600 14px monospace;color:var(--soft)}
 .raw-gains{display:flex;justify-content:flex-end;gap:12px;margin-top:6px;color:var(--soft);font:13px monospace}
 .side-1 .raw-gains{justify-content:flex-start}
+[data-variant=duel] .side-1 .player .money{order:1}

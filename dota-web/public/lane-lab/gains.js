@@ -35,7 +35,7 @@ const plainGains=document.currentScript.hasAttribute('data-plain')
 function gain(team,key,hero){
  if(key==='nw'){
   const value=hero===undefined?team.nw:team.wealthChanges[hero].change
-  return `<span class="money${value<0?' loss':''}">${signed(value)} NW</span>`
+  return `<span class="money${value<0?' loss':''}">${signed(value)}</span>`
  }
  const parts=Object.entries(team.sources[key]).map(([name,pair])=>
   [name,hero===undefined?pair[0]+pair[1]:pair[hero]]).filter(([,n])=>n)
@@ -78,7 +78,7 @@ function waveDelta(teams,side){
   const lead=teams[side][key]-teams[1-side][key]
   if(lead<=0)return ''
   const wealth=key==='nw'
-  return `<span class="${wealth?'money':'exp'}">+${lead} ${wealth?'NW':'XP'}</span>`
+  return `<span class="${wealth?'money':'exp'}">+${lead}${wealth?'':' XP'}</span>`
  }).filter(Boolean)
  return labels.length?`<strong class="wave-edge">Δ ${labels.join(' ')}</strong>`:''
 }
