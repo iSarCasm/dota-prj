@@ -184,8 +184,8 @@ function cells(r,rows){
  }
 }
 const collapsed=worksheets.map(rows=>new Set(rows.map(r=>r.i)))
-function chevron(open,bulk=false){
- const path=bulk?'M4 5l6 5 6-5M4 11l6 5 6-5':'M4 7l6 6 6-6'
+function chevron(open){
+ const path='M4 7l6 6 6-6'
  return `<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" style="transform:rotate(${open?180:0}deg)"><path d="${path}"/></svg>`
 }
 function waveTone(r){
@@ -310,22 +310,12 @@ scroller.addEventListener('pointermove',pointAtWave)
 
 scroller.addEventListener('focusin',pointAtWave)
 window.addEventListener('resize',followScroll)
-$('#fold').onclick=()=>{
- const set=collapsed[lane]
- if(set.size===worksheets[lane].length)set.clear()
- else worksheets[lane].forEach(r=>set.add(r.i))
- render()
- $('.scroll').scrollTop=0
-}
 function render(){
  const rows=worksheets[lane]
  $('#tabs').innerHTML=matches.map(([name],i)=>`<button data-lane="${i}" aria-pressed="${i===lane}">${name}</button>`).join('')
  $('#teams').innerHTML=hasSummary()?'':teamSummary(rows)
  const mirror=view==='mirror'
  const set=collapsed[lane]
- const anyOpen=set.size<rows.length
- $('#fold').hidden=!mirror
- $('#fold').innerHTML=chevron(anyOpen,true)+(anyOpen?' Collapse all':' Expand all')
  const columns=headers(rows)
  const groups=mirror?'<tr><th>Wave</th><th colspan="4" class="r">Radiant</th><th>Events</th><th colspan="4" class="direText">Dire</th><th colspan="2">Total · R − D</th></tr>':''
  $('thead').innerHTML=groups+'<tr><th>Start</th>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr>'
