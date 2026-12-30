@@ -5,7 +5,7 @@
 .features input:checked{background:var(--accent)}
 .features input:checked:before{transform:translateX(14px);background:var(--bg)}
 @media (hover:hover){
- .hover-details [data-i]:not(:hover) :is(.raw-gains,.player .money,.player .exp){display:none}
- .hover-details article:hover .farm{gap:2px}
- .hover-details article:hover .farm .wave-creeps{--size:21px;gap:5px}
+ .hover-details [data-i]:not(:hover) :is(.raw-gains,.player .money,.player .exp){visibility:hidden}
+ .hover-details article .farm{gap:2px}
+ .hover-details article .farm .wave-creeps{--size:21px;gap:5px}
 }
