@@ -23,6 +23,6 @@ function waveCreeps(team,wave){
   const badge=outcome==='hit'
    ? `<img class="last-hit" src="../../lanes/mini/${hero}.png" alt="">`
    : `<b>${{miss:'–',denied:'×',away:'∅'}[outcome]}</b>`
-  return {outcome,html:`<span role="img" class="unit" data-outcome="${outcome}" title="${label}" aria-label="${label}"><span class="token">${unitIcon(type)}${badge}</span></span>`}
- }).sort((a,b)=>outcomeOrder[a.outcome]-outcomeOrder[b.outcome]).map(u=>u.html).join('')+'</span>'
+  return {outcome,role:Number(result==='s'),html:`<span role="img" class="unit" data-outcome="${outcome}" title="${label}" aria-label="${label}"><span class="token">${unitIcon(type)}${badge}</span></span>`}
+ }).sort((a,b)=>outcomeOrder[a.outcome]-outcomeOrder[b.outcome]||a.role-b.role).map(u=>u.html).join('')+'</span>'
 }
