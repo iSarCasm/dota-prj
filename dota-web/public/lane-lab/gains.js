@@ -33,6 +33,10 @@ const gainColors={Passive:'#91a6ca',CS:'#ffcf70',Kills:'#ff858b',Courier:'#c6a1f
  Melee:'#a8a2ff',Ranged:'#61c9ed',Siege:'#ffc679',Wisdom:'#f499d6'}
 const plainGains=document.currentScript.hasAttribute('data-plain')
 function gain(team,key,hero){
+ if(key==='nw'){
+  const value=hero===undefined?team.nw:team.wealthChanges[hero].change
+  return `<span class="money${value<0?' loss':''}">${signed(value)} NW</span>`
+ }
  const parts=Object.entries(team.sources[key]).map(([name,pair])=>
   [name,hero===undefined?pair[0]+pair[1]:pair[hero]]).filter(([,n])=>n)
  const amount=parts.reduce((sum,[,n])=>sum+n,0)
@@ -70,14 +74,14 @@ for(const event of ['mouseout','focusout','scroll','click','keydown','resize'])
 
 // Compare this interval only. Ties have no leading side.
 function waveDelta(teams,side){
- const labels=['gold','xp'].map(key=>{
+ const labels=['nw','xp'].map(key=>{
   const lead=teams[side][key]-teams[1-side][key]
   if(lead<=0)return ''
-  const gold=key==='gold'
-  return `<span class="${gold?'money':'exp'}">+${lead} ${gold?'G':'XP'}</span>`
+  const wealth=key==='nw'
+  return `<span class="${wealth?'money':'exp'}">+${lead} ${wealth?'NW':'XP'}</span>`
  }).filter(Boolean)
  return labels.length?`<strong class="wave-edge">Δ ${labels.join(' ')}</strong>`:''
 }
 function rawGains(team){
- return `<div class="raw-gains">${gain(team,'gold')} ${gain(team,'xp')}</div>`
+ return `<div class="raw-gains">${gain(team,'nw')} ${gain(team,'xp')}</div>`
 }

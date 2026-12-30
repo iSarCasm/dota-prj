@@ -6,7 +6,7 @@ const loadouts={
   [17,365,'Bracer','Gauntlets of Strength'],[20,550,'Chainmail'],[24,450,'Phase Boots','Boots of Speed','Chainmail']]],
  Rubick:[30,['Wind Lace','Tango','Sentry Ward','Observer Ward','Iron Branch'],[
   [1,0,'','Observer Ward'],[4,0,'','Tango'],[7,0,'','Sentry Ward'],[9,500,'Boots of Speed'],
-  [13,0,'Healing Lotus'],[15,200,'Magic Stick'],[18,0,'','Healing Lotus'],[21,225,'Magic Wand','Magic Stick'],[24,250,'Fluffy Hat']]],
+  [13,0,'Healing Lotus'],[15,200,'Magic Stick'],[18,0,'','Healing Lotus'],[20,-25,'','Iron Branch'],[21,225,'Magic Wand','Magic Stick'],[24,250,'Fluffy Hat']]],
  Luna:[25,['Slippers of Agility','Circlet','Iron Branch'],[
   [4,500],[5,200],[6,0,'Boots of Speed'],[6,0,'Magic Stick'],[9,210,'Wraith Band','Slippers of Agility','Circlet'],
   [15,450,'Gloves of Haste'],[19,450,'Power Treads','Boots of Speed','Gloves of Haste'],[19,0,'Healing Lotus'],
@@ -50,13 +50,32 @@ const storage={
  Mars:[[7,9,'backpack','Healing Lotus']],
  Mirana:[[1,8,'backpack','Iron Branch']]
 }
+// Illustrative item values. Purchases and upgrades exchange gold for equal item value.
+const itemValues={'Iron Branch':50,'Sentry Ward':50,Tango:30,Clarity:50,'Healing Salve':100,'Enchanted Mango':65}
+function addNetWorth(team,row){
+ const changes=team.heroes.map((name,k)=>{
+  const income=k?team.supportGold:team.gold-team.supportGold
+  const died=row.type==='Kill'&&row.icons.split(' ').includes(name+':dead')
+  const deathLoss=died?180:0
+  let change=income-deathLoss
+  for(const [wave,cost,add,...removed] of loadouts[name][2]){
+   if(wave!==row.i+1||add)continue
+   // A sale has a negative cost (refund). Using a consumable has no refund.
+   for(const item of removed)change-=itemValues[item]||0
+   if(cost<0)change-=cost
+  }
+  return {change,deathLoss}
+ })
+ team.wealthChanges=changes
+ team.nw=changes.reduce((sum,x)=>sum+x.change,0)
+}
 function inventoryHistory(rows){
  const heroes=rows[0].teams.map(t=>t.heroes.map(name=>{
   const [gold,items]=loadouts[name]
   return {name,gold,items:items.slice()}
  }))
  const history=rows.map((row,i)=>row.teams.map((team,j)=>heroes[j].map((hero,k)=>{
-  hero.gold+=(k?team.supportGold:team.gold-team.supportGold)
+  hero.gold+=(k?team.supportGold:team.gold-team.supportGold)-team.wealthChanges[k].deathLoss
   for(const [wave,cost,add,...remove] of loadouts[hero.name][2]){
    if(i+1!==wave)continue
    hero.gold-=cost

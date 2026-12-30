@@ -52,9 +52,10 @@ const worksheets=lanes.map((rows,j)=>{
    const gold=Object.values(team.sources.gold)
    team.supportGold=total(gold,pair=>pair[1])
    team.gold=total(gold,pair=>pair[0]+pair[1])
+   addNetWorth(team,r)
   }
   events.sort((a,b)=>a.time.localeCompare(b.time))
-  const diff=teams[0].gold-teams[1].gold
+  const diff=teams[0].nw-teams[1].nw
   balance+=diff
   xpBalance+=teams[0].xp-teams[1].xp
   csBalance+=teams[0].cs-teams[1].cs
@@ -112,7 +113,7 @@ function changeDesign(){
  if(recolor)return
  chosen=-1
  $('h1').textContent='Timeline'
- $('#subtitle').textContent='Team trends in the background · Gold above, XP below.'
+ $('#subtitle').textContent='Team trends in the background · Net worth above, XP below.'
  document.title=$('h1').textContent+' · Lane worksheets'
  render()
  $('.scroll').scrollTop=0
@@ -196,7 +197,7 @@ function heroLine(team,k,active){
  const cs=team.code.split(k?'s':'c').length-1
  const summary=`${portrait(hero)}<b>${cs} CS</b>`
  if(!active)return `<span class="player">${summary}</span>`
- return `<span class="player">${summary} ${gain(team,'gold',k)} ${gain(team,'xp',k)}</span>`
+ return `<span class="player">${summary} ${gain(team,'nw',k)} ${gain(team,'xp',k)}</span>`
 }
 function changeLabel(change){
  return `<small class="wave-delta ${change>0?'r':change<0?'direText':''}">Δ${signed(change)}</small>`
@@ -286,10 +287,10 @@ function showLead(i){
   </div>`+(grouped?'':teamMetric(i,label,key))
  }
  const teamBlock=grouped?`<div class="backdrop-trends">
-  ${teamMetric(i,'Gold','balance')}${teamMetric(i,'XP','xpBalance')}</div>`:''
+  ${teamMetric(i,'NW','balance')}${teamMetric(i,'XP','xpBalance')}</div>`:''
  const [radiant,dire]=inventories[lane][i]
  running.innerHTML='<div class="lane-summary">'+teamBlock+inventoryPanel(radiant,"left")+`<div class="balance"><div class="balance-title"><b class="r">Radiant</b><time>${row.end}</time><b class="direText">Dire</b></div>
-  ${metric('Gold','balance')}${metric('XP','xpBalance')}</div>`+inventoryPanel(dire,'right')+'</div>'
+  ${metric('NW','balance')}${metric('XP','xpBalance')}</div>`+inventoryPanel(dire,'right')+'</div>'
 }
 const scroller=$('.scroll')
 function followScroll(){
