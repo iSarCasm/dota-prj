@@ -79,5 +79,5 @@ function waveDelta(teams,side){
  return labels.length?`<strong class="wave-edge">Δ ${labels.join(' ')}</strong>`:''
 }
 function rawGains(team){
- return `<div class="raw-gains">Gained ${gain(team,'gold')} ${gain(team,'xp')}</div>`
+ return `<div class="raw-gains">${gain(team,'gold')} ${gain(team,'xp')}</div>`
 }

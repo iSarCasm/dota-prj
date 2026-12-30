@@ -20,4 +20,6 @@ article.expanded{flex-basis:calc(var(--width) + 264px)}
 .wave-details{position:absolute;inset:0 0 0 var(--width);overflow:auto;border-left:1px solid var(--line);background:var(--wash);font-size:14px}
 .wave-details>strong{display:block;padding:12px 16px;color:var(--accent)}
 .wave-details>div{border-top:1px solid var(--line);padding:12px 16px}
-.wave-details .raw-gains{justify-content:space-between}
+.farm .raw-gains{margin:0 0 0 auto;gap:8px;font-size:12px;white-space:nowrap}
+.expanded .farm{gap:2px}
+.expanded .farm i{width:16px;margin:0}
