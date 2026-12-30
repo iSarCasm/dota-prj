@@ -196,7 +196,8 @@ const scroller=$('.scroll')
 function wave(r){
  const open=!collapsed[lane].has(r.i)
  const sides=r.teams.map((team,j)=>`<section>
-  <div class="gains"><b class="${j?'direText':'r'}">${j?'Dire':'Radiant'}</b>${gain(team,'gold')}${gain(team,'xp')}</div>
+  <div class="gains"><b class="${j?'direText':'r'}">${j?'Dire':'Radiant'}</b>${waveDelta(r.teams,j)}</div>
+  ${open?rawGains(team):''}
   <div class="farm">${chips(team)} <b>${team.cs} CS</b></div>
   ${team.heroes.map((_,k)=>heroLine(team,k,open)).join('')}
  </section>`)

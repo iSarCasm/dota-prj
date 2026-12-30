@@ -67,3 +67,17 @@ for(const event of ['mouseover','focusin'])document.addEventListener(event,showG
 for(const event of ['mouseout','focusout','scroll','click','keydown','resize'])
  window.addEventListener(event,()=>gainTip.hidden=true,true)
 }
+
+// Compare this interval only. Ties have no leading side.
+function waveDelta(teams,side){
+ const labels=['gold','xp'].map(key=>{
+  const lead=teams[side][key]-teams[1-side][key]
+  if(lead<=0)return ''
+  const gold=key==='gold'
+  return `<span class="${gold?'money':'exp'}">+${lead} ${gold?'G':'XP'}</span>`
+ }).filter(Boolean)
+ return labels.length?`<strong class="wave-edge">Δ ${labels.join(' ')}</strong>`:''
+}
+function rawGains(team){
+ return `<div class="raw-gains">Gained ${gain(team,'gold')} ${gain(team,'xp')}</div>`
+}
