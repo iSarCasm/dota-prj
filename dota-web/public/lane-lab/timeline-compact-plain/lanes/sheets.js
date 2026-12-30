@@ -220,7 +220,7 @@ function alternativeRow(r,rows,active){
  const floating=hasSummary()
  const limits=['balance','xpBalance'].map(key=>Math.max(...rows.map(x=>Math.abs(x[key]))))
  const sides=r.teams.map((team,j)=>{
-  const stats=[`<span>${chips(team)}　${team.cs} CS</span>`,waveDelta(r.teams,j)]
+  const stats=[`<span>${waveCreeps(team,r.i+1)}　${team.cs} CS</span>`,waveDelta(r.teams,j)]
   const gains=`<div class="gains">${j?stats.reverse().join(''):stats.join('')}</div>`
   const heroes=team.heroes.map((_,k)=>heroLine(team,k,active)).join('')
   return `<td class="side side-${j}">${gains}${active?rawGains(team):''}<div class="players">${heroes}</div></td>`

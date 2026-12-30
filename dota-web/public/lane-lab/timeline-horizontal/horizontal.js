@@ -197,7 +197,7 @@ function wave(r){
  const open=!collapsed[lane].has(r.i)
  const sides=r.teams.map((team,j)=>`<section>
   <div class="gains"><b class="${j?'direText':'r'}">${j?'Dire':'Radiant'}</b>${waveDelta(r.teams,j)}</div>
-  <div class="farm">${chips(team)} <b>${team.cs} CS</b>${open?rawGains(team):''}</div>
+  <div class="farm">${waveCreeps(team,r.i+1)} <b>${team.cs} CS</b>${open?rawGains(team):''}</div>
   ${team.heroes.map((_,k)=>heroLine(team,k,open)).join('')}
  </section>`)
  const details=open?`<div class="wave-details">
