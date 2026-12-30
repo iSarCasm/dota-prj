@@ -119,8 +119,8 @@ function changeDesign(){
  $('.scroll').scrollLeft=0
 }
 const collapsed=worksheets.map(rows=>new Set(rows.map(r=>r.i)))
-function chevron(open,bulk=false){
- const path=bulk?'M4 5l6 5 6-5M4 11l6 5 6-5':'M4 7l6 6 6-6'
+function chevron(open){
+ const path= 'M4 7l6 6 6-6'
  return `<svg class="chevron" aria-hidden="true" viewBox="0 0 20 20" style="transform:rotate(${open?180:0}deg)"><path d="${path}"/></svg>`
 }
 function waveTone(r){
@@ -209,8 +209,6 @@ function wave(r){
 function render(index=0){
  const rows=worksheets[lane]
  $('#tabs').innerHTML=matches.map(([name],i)=>`<button data-lane="${i}" aria-pressed="${i===lane}">${name}</button>`).join('')
- const open=collapsed[lane].size<rows.length
- $('#fold').innerHTML=chevron(open,true)+(open?' Collapse all':' Expand all')
  const left=scroller.scrollLeft
  scroller.innerHTML=rows.map(wave).join('')
  scroller.scrollLeft=left
@@ -242,8 +240,6 @@ scroller.onscroll=()=>{
 function step(direction){
  scroller.scrollBy({left:direction*scroller.firstElementChild.offsetWidth})
 }
-$('#prev').onclick=()=>step(-1)
-$('#next').onclick=()=>step(1)
 scroller.onkeydown=e=>{
  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
  e.preventDefault()
@@ -251,11 +247,6 @@ scroller.onkeydown=e=>{
  const card=e.target.closest('article')
  if(card)scroller.children[Number(card.dataset.i)+delta]?.querySelector('button').focus()
  else step(delta)
-}
-$('#fold').onclick=()=>{
- const rows=worksheets[lane]
- collapsed[lane]=collapsed[lane].size===rows.length?new Set():new Set(rows.map(r=>r.i))
- render(currentWave)
 }
 $('#tabs').onclick=e=>{
  if(!e.target.matches('button'))return
