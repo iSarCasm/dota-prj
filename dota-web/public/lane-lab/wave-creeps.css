@@ -1,9 +1,8 @@
 .wave-creeps{display:inline-flex;gap:6px;vertical-align:middle;align-items:center;--size:clamp(23px,2vw,34px)}
 .wave-creeps .token{display:grid;place-items:center;position:relative;width:var(--size);height:var(--size);background:var(--bg);box-shadow:0 0 0 1px var(--line);border-radius:5px}
 .wave-creeps svg{width:78%}
-.wave-creeps .token :is(b,img){position:absolute;right:-3px;bottom:-3px;border-radius:50%;pointer-events:none}
+.wave-creeps .token b{position:absolute;right:-3px;bottom:-3px;border-radius:50%;pointer-events:none}
 .wave-creeps .token b{width:14px;text-align:center;font:700 13px/14px system-ui;color:white}
-.wave-creeps .last-hit{width:56%;height:56%;object-fit:contain;background:var(--bg);box-shadow:0 0 0 1px var(--line)}
 .side .gains{flex-wrap:wrap}
 .side-1 .gains{justify-content:flex-end}
 .side-1 .wave-edge{margin-right:auto}

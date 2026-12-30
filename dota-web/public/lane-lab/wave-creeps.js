@@ -20,9 +20,7 @@ function waveCreeps(team,wave){
   const outcome=result==='d'?'denied':result==='m'?(inRange?'miss':'away'):'hit'
   const hero=team.heroes[result==='s'?1:0]
   const label=type+' · '+({hit:hero,miss:'Unclaimed',denied:'Denied',away:'Outside XP range'})[outcome]
-  const badge=outcome==='hit'
-   ? `<img class="last-hit" src="../../lanes/mini/${hero}.png" alt="">`
-   : `<b>${{miss:'–',denied:'×',away:'∅'}[outcome]}</b>`
+  const badge=outcome==='hit'?'':`<b>${{miss:'–',denied:'×',away:'∅'}[outcome]}</b>`
   return {outcome,role:Number(result==='s'),html:`<span role="img" class="unit" data-outcome="${outcome}" title="${label}" aria-label="${label}"><span class="token">${unitIcon(type)}${badge}</span></span>`}
  }).sort((a,b)=>outcomeOrder[a.outcome]-outcomeOrder[b.outcome]||a.role-b.role).map(u=>u.html).join('')+'</span>'
 }
