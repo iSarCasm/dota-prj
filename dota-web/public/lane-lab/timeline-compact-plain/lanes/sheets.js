@@ -65,7 +65,7 @@ function eventCell(r,filter){
  const events=filter?r.events.filter(filter):r.events
  return events.length?'<div class="highlights">'+events.map(iconEvent).join('')+'</div>':!filter&&r.tip?'<span class="flag">◆</span>':'·'
 }
-const layouts=[['background','Graph · Background'],['compact','Graph · Compact'],['compact-plain','Compact · No tooltips']]
+const layouts=[['background','Graph · Background'],['compact','Graph · Compact'],['compact-plain','Compact · No tooltips'],['horizontal','Horizontal']]
 const layout='compact-plain'
 const duelColors={
  spruce:'061111 0d2020 e1efea 80c6b9 72e3b2 ff9e98',
