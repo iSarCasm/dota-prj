@@ -195,10 +195,11 @@ function showLead(i){
 const scroller=$('.scroll')
 function wave(r){
  const open=!collapsed[lane].has(r.i)
+ const showGains=open||document.body.classList.contains('hover-details')
  const sides=r.teams.map((team,j)=>`<section>
   <div class="gains"><b class="${j?'direText':'r'}">${j?'Dire':'Radiant'}</b>${waveDelta(r.teams,j)}</div>
-  <div class="farm">${waveCreeps(team,r.i+1)} <b>${team.cs} CS</b>${open?rawGains(team):''}</div>
-  ${team.heroes.map((_,k)=>heroLine(team,k,open)).join('')}
+  <div class="farm">${waveCreeps(team,r.i+1)} <b>${team.cs} CS</b>${showGains?rawGains(team):''}</div>
+  ${team.heroes.map((_,k)=>heroLine(team,k,showGains)).join('')}
  </section>`)
  const details=open?`<div class="wave-details">
   <strong>Coaching</strong>

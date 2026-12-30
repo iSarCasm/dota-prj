@@ -4,7 +4,8 @@
 .features input:before{content:"";display:block;margin:2px;width:12px;height:12px;border-radius:50%;background:var(--soft)}
 .features input:checked{background:var(--accent)}
 .features input:checked:before{transform:translateX(14px);background:var(--bg)}
-@media(hover:hover){
- .hover-details [data-i] .chevron{visibility:hidden}
- .hover-details [data-i],.hover-details [data-i] button{cursor:default}
+@media (hover:hover){
+ .hover-details [data-i]:not(:hover) :is(.raw-gains,.player .money,.player .exp){display:none}
+ .hover-details article:hover .farm{gap:2px}
+ .hover-details article:hover .farm .wave-creeps{--size:21px;gap:5px}
 }
